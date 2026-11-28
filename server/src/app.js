@@ -783,6 +783,17 @@ export async function buildApp({ cfg, pool, fetchImpl = fetch, logger = false, W
     return { ok: r.status === 200, status: r.status, provider: r.provider ?? null, model: r.model ?? null, error: r.status === 200 ? null : r.error, bytes: r.audio ? Math.round(r.audio.length * 3 / 4) : 0, resting: speech.resting() }
   })
 
+  /** Speaks any text with a Gemini voice and returns the WAV (for promo voiceovers). Admin only. */
+  app.post('/admin/say', async (req, reply) => {
+    admin(req)
+    const text = String(req.body?.text ?? '').trim().slice(0, 2000)
+    if (!text) fail(400, 'bad_request', 'text is required.')
+    const voice = GEMINI_VOICES.includes(req.body?.voice) ? req.body.voice : null
+    const r = await speech.synthesize({ text, language: req.body?.language === 'en-IN' ? 'en-IN' : 'ta-IN', voice })
+    if (r.status !== 200) fail(r.status === 429 ? 429 : 502, 'speech_failed', String(r.error ?? 'The voice did not answer.'))
+    return reply.type('audio/wav').send(Buffer.from(r.audio, 'base64'))
+  })
+
   app.get('/admin/payments', async (req) => {
     admin(req)
     const status = ['pending', 'approved', 'rejected'].includes(req.query?.status) ? req.query.status : 'pending'

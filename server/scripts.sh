@@ -31,6 +31,18 @@ case "${1:-}" in
   reset-code) # ./scripts.sh reset-code owner@email.com  -> a 6-digit code (15 minutes) to read out to an owner who forgot the password
     docker compose exec -T api wget -qO- --header "Authorization: Bearer $(grep ^ADMIN_TOKEN .env | cut -d= -f2-)" \
       --header 'Content-Type: application/json' --post-data "{\"email\":\"$2\"}" http://127.0.0.1:8080/admin/password-code; echo ;;
+  reel-voice) # ./scripts.sh reel-voice <lines.txt> [Charon]  -> one WAV per line (reel-voice/01.wav ...) in a zip
+    [ -f "$2" ] || { echo "Give a text file with one line per sentence."; exit 1; }
+    mkdir -p reel-voice; rm -f reel-voice/*.wav; n=0; TOKEN=$(grep ^ADMIN_TOKEN .env | cut -d= -f2-)
+    while IFS= read -r line || [ -n "$line" ]; do
+      [ -z "$line" ] && continue; n=$((n+1)); f=$(printf 'reel-voice/%02d.wav' "$n")
+      body=$(python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1], "voice": sys.argv[2]}))' "$line" "${3:-Charon}")
+      docker compose exec -T api wget -qO- --header "Authorization: Bearer $TOKEN" --header "Content-Type: application/json" \
+        --post-data "$body" "http://127.0.0.1:8080/admin/say" > "$f" && [ -s "$f" ] && echo "$f ok" || echo "$f FAILED (voice limit? try again later)"
+      sleep 4
+    done < "$2"
+    rm -f reel-voice.zip; python3 -c 'import zipfile,glob; z=zipfile.ZipFile("reel-voice.zip","w"); [z.write(f) for f in sorted(glob.glob("reel-voice/*.wav"))]; z.close()'
+    echo "Made $(pwd)/reel-voice.zip" ;;
   timings) # ./scripts.sh timings [3h]  -> how long hearing (stt), Stocky's thinking (generate) and speaking (tts) took
     sudo docker compose logs api --since "${2:-3h}" --no-log-prefix 2>/dev/null | python3 -c '
 import sys,json,re,collections
@@ -52,5 +64,5 @@ print("last 15:", " | ".join(f"{a} {b:.1f}s {c}" for a,b,c in seq[-15:]))
   voice-test) # ./scripts.sh voice-test [Kore]  -> speaks a test sentence with Gemini; shows the model or the exact error
     docker compose exec -T api wget -qO- --header "Authorization: Bearer $(grep ^ADMIN_TOKEN .env | cut -d= -f2-)" \
       "http://127.0.0.1:8080/admin/voice-test?voice=${2:-Kore}"; echo ;;
-  *) echo "usage: ./scripts.sh backup|restore <file>|activate <businessId> <plan> [days] [ref]|find <email>|usage|payments|approve <#>|reject <#> [note]|reset-code <email>|voice-test [voice]|timings [3h]" ;;
+  *) echo "usage: ./scripts.sh backup|restore <file>|activate <businessId> <plan> [days] [ref]|find <email>|usage|payments|approve <#>|reject <#> [note]|reset-code <email>|voice-test [voice]|timings [3h]|reel-voice <lines.txt> [voice]" ;;
 esac
