@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aistock.assistant.GeminiFormatTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T13:28:34.266Z" hostname="runnervm5g69j" time="0.088">
+  <properties/>
+  <testcase name="request_uses_gemini_shapes_and_alternating_turns" classname="com.aistock.assistant.GeminiFormatTest" time="0.035"/>
+  <testcase name="a_blocked_reply_is_an_error" classname="com.aistock.assistant.GeminiFormatTest" time="0.029"/>
+  <testcase name="reply_text_and_function_calls_are_read" classname="com.aistock.assistant.GeminiFormatTest" time="0.023"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

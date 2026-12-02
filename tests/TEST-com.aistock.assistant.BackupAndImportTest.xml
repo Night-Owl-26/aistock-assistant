@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aistock.assistant.BackupAndImportTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-02T13:28:25.546Z" hostname="runnervm5g69j" time="8.25">
+  <properties/>
+  <testcase name="damagedOrForeignFilesAreRefusedAndChangeNothing" classname="com.aistock.assistant.BackupAndImportTest" time="7.207"/>
+  <testcase name="backupThenRestoreBringsEverythingBack" classname="com.aistock.assistant.BackupAndImportTest" time="0.23"/>
+  <testcase name="exportProducesARealWorkbookThatCanBeImportedAgain" classname="com.aistock.assistant.BackupAndImportTest" time="0.269"/>
+  <testcase name="modelRequestsAndRepliesUseTheToolCallingFormat" classname="com.aistock.assistant.BackupAndImportTest" time="0.086"/>
+  <testcase name="excelImportAddsProductsWithOpeningStockAndNeverOverwrites" classname="com.aistock.assistant.BackupAndImportTest" time="0.157"/>
+  <testcase name="version1DatabaseUpgradesWithoutLosingData" classname="com.aistock.assistant.BackupAndImportTest" time="0.187"/>
+  <testcase name="backupFilesAreWrittenAndListed" classname="com.aistock.assistant.BackupAndImportTest" time="0.111"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

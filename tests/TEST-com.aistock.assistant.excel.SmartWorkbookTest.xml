@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aistock.assistant.excel.SmartWorkbookTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-02T13:28:37.005Z" hostname="runnervm5g69j" time="0.501">
+  <properties/>
+  <testcase name="voiceSizesFindTheRightProduct" classname="com.aistock.assistant.excel.SmartWorkbookTest" time="0.078"/>
+  <testcase name="theConfirmedColumnsAreReusedWithoutTheAiAndFailuresFallBackToTheRules" classname="com.aistock.assistant.excel.SmartWorkbookTest" time="0.13"/>
+  <testcase name="productsWithoutACategoryAreGroupedByTheAiOrByTheirNames" classname="com.aistock.assistant.excel.SmartWorkbookTest" time="0.094"/>
+  <testcase name="keywordRulesPickSensibleCategories" classname="com.aistock.assistant.excel.SmartWorkbookTest" time="0.031"/>
+  <testcase name="version3DatabasesUpgradeWithoutLosingData" classname="com.aistock.assistant.excel.SmartWorkbookTest" time="0.069"/>
+  <testcase name="aiMappedImportThenSpokenSaleThenExcelUpdate" classname="com.aistock.assistant.excel.SmartWorkbookTest" time="0.098"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

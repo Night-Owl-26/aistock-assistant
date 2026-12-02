@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.aistock.assistant.EndToEndTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T13:28:33.820Z" hostname="runnervm5g69j" time="0.441">
+  <properties/>
+  <testcase name="assistantWritesCanBeUndone" classname="com.aistock.assistant.EndToEndTest" time="0.169"/>
+  <testcase name="spokenExamplesFromTheSpecificationChangeTheDatabase" classname="com.aistock.assistant.EndToEndTest" time="0.144"/>
+  <testcase name="mandatorySequence" classname="com.aistock.assistant.EndToEndTest" time="0.128"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

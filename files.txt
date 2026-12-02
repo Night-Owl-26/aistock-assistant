@@ -1,0 +1,13 @@
+total 79228
+drwxr-xr-x  4 runner runner     4096 Dec  2 13:32 .
+drwxr-xr-x 14 runner runner     4096 Dec  2 13:32 ..
+-rw-r--r--  1 runner runner 81065955 Dec  2 13:32 app-debug.apk
+-rw-r--r--  1 runner runner     2825 Dec  2 13:32 assemble.log
+-rw-r--r--  1 runner runner        0 Dec  2 13:32 files.txt
+-rw-r--r--  1 runner runner    17008 Dec  2 13:32 release-check.txt
+-rw-r--r--  1 runner runner     5840 Dec  2 13:32 release.log
+drwxr-xr-x  3 runner runner     4096 Dec  2 13:32 schemas
+-rw-r--r--  1 runner runner       41 Dec  2 13:32 sha.txt
+-rw-r--r--  1 runner runner       78 Dec  2 13:32 status.txt
+-rw-r--r--  1 runner runner     2143 Dec  2 13:32 test.log
+drwxr-xr-x  2 runner runner     4096 Dec  2 13:32 tests
