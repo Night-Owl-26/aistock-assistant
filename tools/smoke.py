@@ -7,6 +7,14 @@ import xml.etree.ElementTree as ET
 PKG = "com.aistock.assistant"
 APK = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else "device-out"
+# The test server. Defaults are the CI ones; SMOKE_* point it elsewhere (e.g. a real server, with a throwaway account).
+EMAIL = os.environ.get("SMOKE_EMAIL", "owner@shop.in")
+SERVER = os.environ.get("SMOKE_SERVER", "http://10.0.2.2:8080")
+ADMIN_URL = os.environ.get("SMOKE_ADMIN_URL", "http://127.0.0.1:8080")
+ADMIN_TOKEN = os.environ.get("SMOKE_ADMIN_TOKEN", "smoke-admin-token")
+PSQL = os.environ.get("SMOKE_PSQL", "psql postgresql://postgres:postgres@localhost:5432/aistock").split()
+# Only this test's own business, so SQL never touches anyone else's data on a shared server.
+MINE = f"(SELECT m.business_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = '{EMAIL}' AND m.role = 'owner')"
 os.makedirs(OUT, exist_ok=True)
 log = open(os.path.join(OUT, "smoke.log"), "w")
 problems = []
@@ -185,14 +193,15 @@ def step(name):
 
 def sql(q):
     """Runs SQL on the test server's database (the CI Postgres service)."""
-    r = subprocess.run(["psql", "postgresql://postgres:postgres@localhost:5432/aistock", "-tAc", q], capture_output=True, text=True, timeout=30)
+    # The query goes in on stdin, so it also works when SMOKE_PSQL runs psql over ssh.
+    r = subprocess.run([*PSQL, "-tA", "-v", "ON_ERROR_STOP=1"], input=q, capture_output=True, text=True, timeout=30)
     say("  sql:", q[:80], "->", (r.stdout or r.stderr).strip()[:120])
     return r.stdout.strip()
 
 def admin(method, path, body=None):
     import json, urllib.request
-    req = urllib.request.Request("http://127.0.0.1:8080" + path, method=method, data=None if body is None else json.dumps(body).encode(),
-                                 headers={"authorization": "Bearer smoke-admin-token", "content-type": "application/json"})
+    req = urllib.request.Request(ADMIN_URL + path, method=method, data=None if body is None else json.dumps(body).encode(),
+                                 headers={"authorization": "Bearer " + ADMIN_TOKEN, "content-type": "application/json"})
     try:
         return json.load(urllib.request.urlopen(req, timeout=20))
     except Exception as e:
@@ -237,12 +246,12 @@ expect("Create your Thodar account", "account needed after setup", 30); shot("si
 if find("Server address", exact=True) or find("Change server"): problems.append("server address offered to owners")
 tap("Sign in", exact=True); expect("Forgot password?", "forgot password link"); tap("Create account", exact=True)
 # Exact labels: the text above the form also says "email" and "password".
-tap_field("Email", 0, exact=True); type_text("owner@shop.in"); hide_keyboard()
+tap_field("Email", 0, exact=True); type_text(EMAIL); hide_keyboard()
 tap_field("Password (8+ characters)", 1, exact=True); type_text("shopowner1"); hide_keyboard()
 long_press("Create your Thodar account")
-tap("Change server", required=True); set_field("Server address", "http://10.0.2.2:8080")
+tap("Change server", required=True); set_field("Server address", SERVER)
 shot("signin-filled")
-if not find("owner@shop.in"): problems.append("sign-in gate: email not filled in")
+if not find(EMAIL): problems.append("sign-in gate: email not filled in")
 if not find("Sri Murugan Textiles"): problems.append("business name not filled in from setup")
 tap("Create account", exact=True, last=True)
 expect("Already keep your stock in Excel", "import offer after sign-in", 40); shot("import-offer"); tap("Later", exact=True)
@@ -271,7 +280,12 @@ expect("Black Shirt", "low stock answer"); hide_keyboard(); shot("assistant-low-
 tap_field("Type what happened"); type_text("hello"); tap("Send", exact=True); time.sleep(3); hide_keyboard(); shot("assistant-greeting")  # the greeting changes with the time of day
 tap_field("Type what happened"); type_text("give me the list of shirt products"); tap("Send", exact=True); expect("Black Shirt", "product list by word"); hide_keyboard(); shot("assistant-chat")
 tap_field("Type what happened"); type_text("Add 50"); tap("Send", exact=True)
-expect("Which product", "clarification"); hide_keyboard(); shot("assistant-clarify")
+# "Add 50" is ambiguous (which shirt?). Stocky must ask, naming the candidates, in whatever language it answers in
+# (English or Tanglish) — so check it listed both shirts rather than a fixed English phrase, and did not just act.
+time.sleep(4)
+if not (find("Blue Shirt") and find("Black Shirt")):
+    problems.append("clarification: Stocky did not ask which product for an ambiguous command"); say("  !! clarification missing")
+hide_keyboard(); shot("assistant-clarify")
 tap_field("Type what happened"); type_text("cancel"); tap("Send", exact=True); hide_keyboard()
 check("assistant text")
 
@@ -384,7 +398,7 @@ check("analysis")
 
 step("staff sync: this phone's data reaches the server; another phone's stock movement reaches this phone")
 for _ in range(12):
-    if (sql("SELECT COUNT(*) FROM sync_rows WHERE tbl = 'products'") or "0").strip() not in ("", "0"): break
+    if (sql(f"SELECT COUNT(*) FROM sync_rows WHERE tbl = 'products' AND business_id = {MINE}") or "0").strip() not in ("", "0"): break
     time.sleep(5)
 else:
     problems.append("staff sync: products did not reach the server")
@@ -392,7 +406,7 @@ else:
 sql("INSERT INTO sync_rows (business_id, tbl, row_id, data, deleted, seq) SELECT business_id, 'inventory_transactions', 'smoke-move-1', "
     "jsonb_build_object('id','smoke-move-1','productId',row_id,'type','ADJUSTMENT_IN','quantity',7000,'unit','PCS','beforeQuantity',0,'afterQuantity',7000,"
     "'unitCost',null,'referenceType','MANUAL','referenceId','','notes','Added on staff phone','createdAt',(extract(epoch from now())*1000)::bigint), "
-    "false, nextval('sync_seq') FROM sync_rows WHERE tbl = 'products' AND data->>'name' = 'Blue Shirt' LIMIT 1")
+    f"false, nextval('sync_seq') FROM sync_rows WHERE tbl = 'products' AND data->>'name' = 'Blue Shirt' AND business_id = {MINE} LIMIT 1")
 tap("Inventory", exact=True); tap("History", exact=True)
 # The list shows the product and "+7 pieces"; the movement is the newest, so it is at the top.
 arrived = False
@@ -406,6 +420,16 @@ say("  sync log:", adb("logcat", "-d", "-s", "ThodarSync").strip()[-1500:])
 tap("Products", exact=True); tap("Home", exact=True)
 tap("More", exact=True); scroll_to("Staff & logins"); tap("Staff & logins"); expect("Add a person", "staff & logins screen", 30)
 expect("Staff can record purchases", "staff money switch"); shot("staff-logins"); back()
+# The Sync screen: tap the sync line under the business name. Its text is "<name> · <role> · <state>",
+# so tap the role word, which is stable here (English, owner).
+to_top(); tap("Owner", required=False)
+if find("Sync now"):
+    expect("Last synced", "sync screen details")
+    tap("Sync now", exact=True); time.sleep(4); shot("sync-screen")
+    if find("need attention"): problems.append("sync screen: records stuck or refused after a normal sync")
+    back()
+else:
+    say("  (sync screen not opened from the sync line; skipping)"); shot("sync-line")
 to_top(); tap("Home", exact=True)
 check("staff sync")
 
@@ -425,7 +449,7 @@ tap("Hang up", exact=True); time.sleep(2); expect("Call Stocky", "back after han
 check("call stocky")
 
 step("trial ends: read-only until a UPI payment is approved")
-sql("UPDATE subscriptions SET current_period_end = now() - interval '1 day'")
+sql(f"UPDATE subscriptions SET current_period_end = now() - interval '1 day' WHERE business_id = {MINE}")
 tap("More", exact=True); scroll_to("Plan & payment"); tap("Plan & payment"); expect("Free trial ended", "plan ended", 30); shot("plan-ended")
 expect("with UPI", "UPI pay button"); expect("Scan with GPay", "UPI QR code shown")
 if find("testshop@upi"): problems.append("the UPI ID is shown as text")

@@ -80,13 +80,16 @@ fun MoreScreen(nav: AppNav, vm: MainViewModel, cfg: com.aistock.assistant.busine
             // Staff sync: who is signed in here, and whether this phone is up to date with the others.
             val who = stringResource(when (prefs.role) { "staff" -> R.string.role_staff; "manager" -> R.string.role_manager; else -> R.string.role_owner })
             val state = when {
+                sync.stuck + sync.refused > 0 -> stringResource(R.string.sync_attention, sync.stuck + sync.refused)
                 sync.problem != null -> stringResource(R.string.sync_problem)
                 sync.waiting > 0 -> stringResource(R.string.sync_waiting, sync.waiting)
                 sync.lastOk > 0 -> stringResource(R.string.sync_ok, android.text.format.DateUtils.getRelativeTimeSpanString(sync.lastOk).toString())
                 else -> stringResource(R.string.sync_starting)
             }
             Text(listOf(prefs.memberName.ifBlank { prefs.serverEmail }, who, state).filter { it.isNotBlank() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = if (sync.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodySmall, color = if (sync.problem != null || sync.stuck + sync.refused > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                // Tap for the details: Sync now, what is waiting, and anything stuck or refused.
+                modifier = Modifier.clickable { nav.go("sync") }.padding(vertical = 4.dp))
         }
         Spacer(Modifier.height(4.dp))
         // Everyday things first; work modules that are not in the bottom bar next; setup and account last.

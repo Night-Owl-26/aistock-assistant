@@ -276,7 +276,17 @@ class HandsFreeService : Service() {
     private fun channel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java) ?: return
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.handsfree_title), NotificationManager.IMPORTANCE_LOW))
+            // The old "hands_free" channel kept the default notification sound. A notification channel is immutable
+            // once created, and on some OEMs (ColorOS/Realme) that sound plays on every foreground-service update, so
+            // the ongoing mic notification kept beeping. Drop the old channel and use a new, fully silent one.
+            try { nm.deleteNotificationChannel(OLD_CHANNEL) } catch (e: Exception) { }
+            val ch = NotificationChannel(CHANNEL, getString(R.string.handsfree_title), NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null)
+                enableVibration(false)
+                enableLights(false)
+                setShowBadge(false)
+            }
+            nm.createNotificationChannel(ch)
         }
     }
 
@@ -293,7 +303,8 @@ class HandsFreeService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.aistock.assistant.HANDS_FREE_STOP"
-        private const val CHANNEL = "hands_free"
+        private const val OLD_CHANNEL = "hands_free"
+        private const val CHANNEL = "hands_free_quiet"
         private const val NOTIFICATION_ID = 41
         private const val CONFIRM_ID = 42
     }

@@ -97,7 +97,7 @@ Echo cancelling and noise suppression from the phone are switched on. Tool calls
 typed chat; a spoken "yes" only counts after Stocky has finished asking. Without a server the earlier speech-to-text →
 Gemini text → text-to-speech path (or the on-device rules) is used.
 
-**Database.** Room version 4; `MIGRATION_2_3` and `MIGRATION_3_4` only add tables, so earlier data is kept (tested from a real version-1 file, and 3 → 4 in `SmartWorkbookTest`).
+**Database.** Room version 5; `MIGRATION_2_3` and `MIGRATION_3_4` only add tables, `MIGRATION_4_5` only adds a `createdBy` column and the sync tables, so earlier data is kept (tested from a real version-1 file, and 3 → 4 in `SmartWorkbookTest`).
 
 ## Version 3.1: smart Excel columns, sizes, your own Excel file kept up to date, Google Cloud voice
 
@@ -132,6 +132,29 @@ service fails, the phone's own voice reads the reply.
 `codemix` mode: Tamil words in Tamil script, English words in English) turns the owner's speech into text instead of Google,
 with up to 50 product and customer names as key terms. The same key makes Sarvam's Bulbul voices read Stocky's replies
 aloud (`bulbul:v4-flash`, Tamil voice `gokul_ta_narration` by default), which sounds far more natural than the phone's voice. The app does not change: it sends the recording to the server either way.
+
+## Version 4: the owner's and staff phones in step (staff sync)
+
+The owner makes logins for staff and managers (More > Logins). Every phone keeps its own database and works offline;
+when signed in to the owner's Thodar server, `sync/SyncEngine.kt` keeps them in step through `/sync/push` and `/sync/pull`.
+
+* **What travels.** The business tables in `SyncSchema.TABLES` (the same list as `server/src/sync.js`). Settings, chats,
+  Excel links and reminders stay on their phone. Triggers note every changed record in `sync_outbox`; a few seconds
+  after a change (and every 20 seconds anyway) it goes up, then everyone else's changes come down.
+* **Stock adds up.** Stock is never copied as a number: each phone adds the stock movements it receives, so two phones
+  selling the same item at the same time both count. Bill numbers made on a staff phone carry its tag (`INV-S1-0001`).
+* **Whole bills only.** Pulled records wait in `sync_inbox` until a complete set has arrived, then go in together,
+  parents before children. A record that cannot be written yet stays in the inbox, is listed in `sync_stuck` and is
+  tried again every round, so it goes in by itself once the record it belongs to arrives.
+* **Roles.** The server decides: staff may add sales, stock movements, customers and notes, and update their work items;
+  purchases, payments and expenses only when the owner allows money entries. Owners and managers may change anything.
+  A refused change is put back from the server's copy when there is one, and is always listed in `sync_refused` with
+  the reason.
+* **Sync screen.** Tap the sync line under the business name in More: last sync, changes waiting, the last problem,
+  **Sync now**, records stuck here, and refused changes with **Send again** (for example after the owner allowed money
+  entries) and **Clear list**.
+* **Joining.** The owner's first sync sends everything already on the phone. A staff or manager phone (or one that held
+  another business) is backed up, emptied and filled from the server.
 
 ## Project layout
 

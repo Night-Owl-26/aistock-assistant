@@ -233,6 +233,10 @@ class Stocky(
                 }
                 messages.add(LlmMessage.ToolResult(call.id, call.name, result.take(6000)))
             }
+            // The app carried out the action itself, so its own exact reply is returned below (turn.executed wins over
+            // anything the model would write). Another model round-trip here just to phrase a reply we discard would
+            // only add a few seconds (and an API call) to every sale/stock/expense, so stop now.
+            if (turn.executed != null) break
             if (round == MAX_ROUNDS - 1) finalText = reply.text.trim()
         }
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createPool } from '../src/db.js'
 import { migrate } from '../src/migrate.js'
 import { buildApp } from '../src/app.js'
+import Fastify from 'fastify'
 import { loadConfig } from '../src/config.js'
 import { sha256 as sha } from '../src/auth.js'
 
@@ -226,6 +227,24 @@ test('health and plans are public', async () => {
   assert.equal((await call('GET', '/healthz')).json.ok, true)
   const p = await call('GET', '/v1/plans')
   assert.equal(p.json.plans.find(x => x.id === 'basic').price_minor, 19900)
+})
+
+test('a client cannot forge its rate-limit identity via X-Forwarded-For', async () => {
+  // Only one proxy (nginx) is trusted, so req.ip is the right-most XFF entry (the one nginx appends), never a
+  // client-supplied left-most one. If this regressed to trustProxy:true, req.ip would be the forged 1.1.1.1.
+  const trust = loadConfig({ DATABASE_URL: 'x', JWT_SECRET: 'x'.repeat(40) }).trustedProxies
+  const probe = Fastify({ trustProxy: trust })
+  probe.get('/_ip', async (req) => ({ ip: req.ip }))
+  await probe.ready()
+  const r = probe.inject({ method: 'GET', url: '/_ip', headers: { 'x-forwarded-for': '1.1.1.1, 2.2.2.2' }, remoteAddress: '127.0.0.1' })
+  assert.equal((await r).json().ip, '2.2.2.2', 'req.ip must be the proxy-appended address, not the forged left-most one')
+  await probe.close()
+})
+
+test('security response headers are present', async () => {
+  const r = await call('GET', '/healthz')
+  assert.equal(r.headers['x-content-type-options'], 'nosniff')
+  assert.equal(r.headers['x-frame-options'], 'DENY')
 })
 
 test('parallel requests cannot slip past the monthly limit', async () => {

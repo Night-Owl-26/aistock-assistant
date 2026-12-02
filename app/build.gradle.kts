@@ -47,6 +47,9 @@ android {
         storePassword = System.getenv("RELEASE_STORE_PASSWORD")
         keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "follower"
         keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD")
+        // Publish with v2 + v3 (v3 allows key rotation); never the public debug key.
+        enableV2Signing = true
+        enableV3Signing = true
     }
 
     buildTypes {
@@ -60,7 +63,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
+            if (releaseStore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                // No real release key: leave the build unsigned rather than let it fall back to the public debug key.
+                // A guard task fails an actual release build so a debug-signed APK can never be published by mistake.
+                signingConfig = null
+            }
         }
     }
 
@@ -141,4 +150,18 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.room.testing)
     testImplementation(libs.coroutines.test)
+}
+
+// Never ship a release without the offline "Hey Stocky" model: without it, hands-free falls back to the system
+// speech recogniser, which beeps on every listen cycle. Debug builds are unaffected.
+gradle.taskGraph.whenReady {
+    val packagingRelease = allTasks.any { t ->
+        t.project == project && t.name.contains("Release") && (t.name.startsWith("package") || t.name.startsWith("bundle"))
+    }
+    if (packagingRelease) {
+        val model = file("src/main/assets/model-wake")
+        if (!model.isDirectory || model.list().isNullOrEmpty()) {
+            throw GradleException("Offline wake model missing at app/src/main/assets/model-wake — run tools/fetch_wake_model.sh before a release build (otherwise hands-free beeps constantly).")
+        }
+    }
 }

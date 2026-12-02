@@ -31,7 +31,17 @@ export function loadConfig(env = process.env) {
     liveMaxSeconds: Number(get('LIVE_MAX_SECONDS', 600)),
     // Which service hears the owner first: gemini (default) or whisper. Replies are always spoken by Gemini.
     sttProvider: get('STT_PROVIDER', 'gemini'),
-    ttsProvider: 'gemini',
+    // TTS: 'sarvam' (Bulbul — ~3-4x faster and more natural, needs SARVAM_API_KEY) or 'gemini'. Sarvam falls back to
+    // Gemini automatically if it is not configured or fails.
+    ttsProvider: get('TTS_PROVIDER', 'gemini'),
+    sarvamKey: get('SARVAM_API_KEY', ''),
+    sarvamBase: get('SARVAM_BASE_URL', 'https://api.sarvam.ai'),
+    sarvamTtsModel: get('SARVAM_TTS_MODEL', 'bulbul:v3'),
+    // Optional Sarvam speaker name; empty uses the model's default voice.
+    sarvamTtsVoice: get('SARVAM_TTS_VOICE', ''),
+    // Self-hosted TTS on this server's own CPU (server/tts, MMS-TTS). When set it speaks first — owned, no per-call
+    // limits — and Sarvam/Gemini remain the automatic fallback. Started with COMPOSE_PROFILES=localtts: http://tts:9100
+    localTtsUrl: get('LOCAL_TTS_URL', ''),
     // Gemini for speech, with the same Gemini key (no extra service): hearing uses the text model,
     // speaking a Gemini TTS model (found automatically when empty) in the prebuilt voice the owner picks in the app
     // (GEMINI_TTS_VOICE is used until they pick one).

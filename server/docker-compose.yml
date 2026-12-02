@@ -37,6 +37,19 @@ services:
     volumes:
       - whisper_models:/models
 
+  # Optional: self-hosted text-to-speech (MMS-TTS, Tamil + English) on this server's CPU. Started only with
+  # COMPOSE_PROFILES=localtts. Not published on any port; only the API reaches it (http://tts:9100). Set
+  # LOCAL_TTS_URL=http://tts:9100 in .env so the API speaks with it first (Sarvam/Gemini stay as fallback).
+  tts:
+    build: ./tts
+    restart: unless-stopped
+    profiles: [localtts]
+    environment:
+      TTS_MODEL_TA: ${TTS_MODEL_TA:-facebook/mms-tts-tam}
+      TTS_MODEL_EN: ${TTS_MODEL_EN:-facebook/mms-tts-eng}
+    volumes:
+      - tts_models:/models
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -53,6 +66,7 @@ services:
 
 volumes:
   whisper_models:
+  tts_models:
   pgdata:
   caddy_data:
   caddy_config:

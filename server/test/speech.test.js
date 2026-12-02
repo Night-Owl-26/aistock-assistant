@@ -123,9 +123,10 @@ test('Whisper on the server hears when it is running; replies are still spoken b
   const api = speechApi(cfg, f)
   assert.equal(api.sttProvider(), 'whisper')
   assert.equal(api.ttsProvider(), 'gemini', 'Whisper does not speak: Gemini does')
-  // A Sarvam key left in an old .env is ignored: only Gemini and Whisper are used.
+  // STT stays Gemini/Whisper, but Sarvam (Bulbul) now speaks replies when its key is set — faster than Gemini TTS.
   assert.equal(speechApi(loadConfig({ ...base, GEMINI_API_KEY: 'g', SARVAM_API_KEY: 's', GOOGLE_CLOUD_API_KEY: 'c' })).sttProvider(), 'gemini')
-  assert.equal(speechApi(loadConfig({ ...base, SARVAM_API_KEY: 's' })).ttsConfigured(), false)
+  assert.equal(speechApi(loadConfig({ ...base, SARVAM_API_KEY: 's' })).ttsConfigured(), true)
+  assert.equal(speechApi(loadConfig({ ...base, SARVAM_API_KEY: 's', TTS_PROVIDER: 'sarvam' })).ttsProvider(), 'sarvam')
   const r = await api.recognize({ audio: 'AAAA', language: 'ta-IN', phrases: ['Shirt XL', 'Raju'] })
   assert.equal(r.text, 'சரி 2 XL shirt')
   assert.equal(calls[0].url, 'http://whisper:9000/transcribe')

@@ -33,8 +33,17 @@ interface SyncTransport {
     suspend fun pull(since: Long, limit: Int): JSONObject
 }
 
-/** What the More screen shows: last successful sync, changes still waiting to go up, and the last problem. */
-data class SyncStatus(val lastOk: Long = 0L, val waiting: Int = 0, val problem: String? = null, val running: Boolean = false)
+/**
+ * What the More and Sync screens show: last successful sync, changes still waiting to go up, the last problem, records
+ * from other phones that could not be written here yet ([stuck]) and this phone's changes the server refused ([refused]).
+ */
+data class SyncStatus(
+    val lastOk: Long = 0L, val waiting: Int = 0, val problem: String? = null, val running: Boolean = false,
+    val stuck: Int = 0, val refused: Int = 0,
+)
+
+/** One record behind a [SyncStatus.stuck] or [SyncStatus.refused] count. [undone]: the server's copy was put back here. */
+data class SyncIssue(val table: String, val id: String, val reason: String, val at: Long, val undone: Boolean = false)
 
 /**
  * Keeps the phones of one business in step (owner, managers, staff), through the owner's Thodar server.
@@ -59,10 +68,6 @@ class SyncEngine(
     private val kicks = Channel<Unit>(Channel.CONFLATED)
     private var started = false
     private val columnsCache = HashMap<String, Map<String, Col>>()
-    /** Records from the server that could not be written here (should stay 0), and the last reason. */
-    @Volatile var skipped = 0; private set
-    @Volatile var lastSkip: String? = null; private set
-
     private fun log(msg: String) { try { android.util.Log.w("ThodarSync", msg) } catch (e: Throwable) { } }
 
     private data class Col(val type: String, val notNull: Boolean, val hasDefault: Boolean)
@@ -101,19 +106,65 @@ class SyncEngine(
             push()
             pull()
             try { afterSync() } catch (e: Exception) { }
-            _status.value = SyncStatus(System.currentTimeMillis(), waiting(), null, false)
+            _status.value = SyncStatus(System.currentTimeMillis(), waiting(), null, false, count("sync_stuck"), count("sync_refused"))
             true
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             log("sync failed: $e")
-            _status.value = _status.value.copy(waiting = try { waiting() } catch (x: Exception) { 0 }, problem = e.message ?: e.toString(), running = false)
+            val w = try { waiting() } catch (x: Exception) { 0 }
+            val stuck = try { count("sync_stuck") } catch (x: Exception) { 0 }
+            val refused = try { count("sync_refused") } catch (x: Exception) { 0 }
+            _status.value = _status.value.copy(waiting = w, problem = e.message ?: e.toString(), running = false, stuck = stuck, refused = refused)
             false
         }
     }
 
-    suspend fun waiting(): Int = withContext(Dispatchers.IO) {
-        sdb.query("SELECT COUNT(*) FROM sync_outbox").use { if (it.moveToFirst()) it.getInt(0) else 0 }
+    suspend fun waiting(): Int = count("sync_outbox")
+
+    private suspend fun count(table: String): Int = withContext(Dispatchers.IO) {
+        sdb.query("SELECT COUNT(*) FROM $table").use { if (it.moveToFirst()) it.getInt(0) else 0 }
+    }
+
+    /** Records from other phones that could not be written here yet; they are tried again every round. */
+    suspend fun stuck(): List<SyncIssue> = issues("SELECT tbl, id, reason, at, 0 FROM sync_stuck ORDER BY at DESC LIMIT $ISSUE_LIST")
+
+    /** This phone's changes the server refused, newest first. */
+    suspend fun refused(): List<SyncIssue> = issues("SELECT tbl, id, reason, at, undone FROM sync_refused ORDER BY at DESC LIMIT $ISSUE_LIST")
+
+    private suspend fun issues(sql: String): List<SyncIssue> = withContext(Dispatchers.IO) {
+        sdb.query(sql).use { c ->
+            val out = ArrayList<SyncIssue>()
+            while (c.moveToNext()) out.add(SyncIssue(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getInt(4) == 1))
+            out
+        }
+    }
+
+    /**
+     * Queues this phone's refused records again (for example after the owner allowed money entries for staff). Only
+     * records still on this phone in their own version are sent; ones the server's copy replaced are left alone.
+     * @return how many were queued
+     */
+    suspend fun retryRefused(): Int {
+        val n = db.withTransaction {
+            val now = System.currentTimeMillis()
+            var queued = 0
+            for (t in SyncSchema.TABLES) {
+                sdb.execSQL("INSERT OR REPLACE INTO sync_outbox (tbl, id, deleted, at) SELECT r.tbl, r.id, 0, $now FROM sync_refused r " +
+                    "WHERE r.tbl = '$t' AND r.undone = 0 AND EXISTS (SELECT 1 FROM `$t` x WHERE x.id = r.id)")
+                queued += sdb.query("SELECT changes()").use { if (it.moveToFirst()) it.getInt(0) else 0 }
+            }
+            queued
+        }
+        _status.value = _status.value.copy(waiting = waiting())
+        kick()
+        return n
+    }
+
+    /** The person has read the list of refused changes. */
+    suspend fun clearRefused() {
+        withContext(Dispatchers.IO) { sdb.execSQL("DELETE FROM sync_refused") }
+        _status.value = _status.value.copy(refused = 0)
     }
 
     // ------------------------------------------------------------------ joining a business
@@ -142,6 +193,8 @@ class SyncEngine(
                 for (t in SyncSchema.TABLES.reversed()) sdb.execSQL("DELETE FROM `$t`")
                 sdb.execSQL("DELETE FROM sync_outbox")
                 sdb.execSQL("DELETE FROM sync_inbox")
+                sdb.execSQL("DELETE FROM sync_stuck")
+                sdb.execSQL("DELETE FROM sync_refused")
             } finally { applying(false) }
             putMeta(CURSOR, "0")
             putMeta(BOUND, business)
@@ -173,16 +226,29 @@ class SyncEngine(
             val rejected = reply.optJSONArray("rejected") ?: JSONArray()
             db.withTransaction {
                 // Only the entries that were sent: a record changed again meanwhile has a newer entry and stays queued.
-                for ((rowid, _, _) in batch) sdb.execSQL("DELETE FROM sync_outbox WHERE rowid = ?", arrayOf<Any>(rowid))
-                // Refused (for example a staff phone changing a price): put the server's copy back on this phone.
+                for ((rowid, t, id) in batch) {
+                    sdb.execSQL("DELETE FROM sync_outbox WHERE rowid = ?", arrayOf<Any>(rowid))
+                    // Accepted this time: an earlier refusal of the same record no longer applies.
+                    sdb.execSQL("DELETE FROM sync_refused WHERE tbl = ? AND id = ?", arrayOf<Any>(t, id))
+                }
+                // Refused (for example a staff phone changing a price): put the server's copy back on this phone when
+                // there is one, and note the refusal either way so the person can see what did not reach the others.
                 if (rejected.length() > 0) {
+                    val now = System.currentTimeMillis()
                     applying(true)
                     try {
                         for (i in 0 until rejected.length()) {
                             val r = rejected.getJSONObject(i)
-                            val data = r.optJSONObject("data") ?: continue
-                            try { applyRow(r.optString("t"), r.optString("id"), data, r.optBoolean("deleted"), force = true) } catch (e: Exception) { }
+                            val t = r.optString("t"); val id = r.optString("id")
+                            val data = r.optJSONObject("data")
+                            val serverDeleted = r.optBoolean("deleted")
+                            val undone = (data != null || serverDeleted) &&
+                                try { applyRow(t, id, data, serverDeleted, force = true); true } catch (e: Exception) { log("could not put back $t/$id: $e"); false }
+                            sdb.execSQL("INSERT OR REPLACE INTO sync_refused (tbl, id, reason, undone, at) VALUES (?, ?, ?, ?, ?)",
+                                arrayOf<Any>(t, id, r.optString("reason", "refused"), if (undone) 1 else 0, now))
                         }
+                        // Keep the list short: only the newest refusals matter to the person.
+                        sdb.execSQL("DELETE FROM sync_refused WHERE rowid NOT IN (SELECT rowid FROM sync_refused ORDER BY at DESC LIMIT $REFUSED_KEEP)")
                     } finally { applying(false) }
                 }
             }
@@ -240,26 +306,35 @@ class SyncEngine(
         // Still more to fetch: apply when the next round has the rest, so a bill never arrives without its lines.
     }
 
-    /** Applies everything pulled so far, parents before children, in one transaction. */
+    /**
+     * Applies everything pulled so far, parents before children, in one transaction. A record that cannot be written
+     * (for example a bill line whose bill could not be written) stays in the inbox and is listed in `sync_stuck`; it is
+     * tried again every round, so it goes in by itself once whatever held it up is fixed or arrives.
+     */
     private suspend fun applyInbox() {
         db.withTransaction {
             applying(true)
             try {
+                val now = System.currentTimeMillis()
                 for (t in SyncSchema.TABLES) {
                     val rows = ArrayList<Triple<String, String?, Boolean>>()
                     sdb.query("SELECT id, data, deleted FROM sync_inbox WHERE tbl = ? ORDER BY seq", arrayOf<Any>(t)).use { c ->
                         while (c.moveToNext()) rows.add(Triple(c.getString(0), if (c.isNull(1)) null else c.getString(1), c.getInt(2) == 1))
                     }
                     for ((id, data, deleted) in rows) {
-                        try { applyRow(t, id, data?.let { JSONObject(it) }, deleted, force = false) } catch (e: Exception) {
-                            // A record that no longer fits is skipped; the reason is kept for the status line and the log.
-                            skipped++
-                            lastSkip = "$t/$id: ${e.message}"
-                            log("skipped $t/$id: $e")
+                        try {
+                            applyRow(t, id, data?.let { JSONObject(it) }, deleted, force = false)
+                            sdb.execSQL("DELETE FROM sync_inbox WHERE tbl = ? AND id = ?", arrayOf<Any>(t, id))
+                            sdb.execSQL("DELETE FROM sync_stuck WHERE tbl = ? AND id = ?", arrayOf<Any>(t, id))
+                        } catch (e: Exception) {
+                            log("stuck $t/$id: $e")
+                            sdb.execSQL("INSERT OR REPLACE INTO sync_stuck (tbl, id, reason, at) VALUES (?, ?, ?, ?)",
+                                arrayOf<Any>(t, id, (e.message ?: e.toString()).take(300), now))
                         }
                     }
                 }
-                sdb.execSQL("DELETE FROM sync_inbox")
+                // Anything listed as stuck that is no longer waiting in the inbox was replaced or dropped.
+                sdb.execSQL("DELETE FROM sync_stuck WHERE NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.tbl = sync_stuck.tbl AND i.id = sync_stuck.id)")
             } finally { applying(false) }
         }
     }
@@ -345,5 +420,8 @@ class SyncEngine(
         const val PUSH_BATCH = 400
         const val PULL_PAGE = 500
         const val MAX_ROUNDS = 40
+        /** Refused changes kept for the Sync screen; records shown per list. */
+        const val REFUSED_KEEP = 200
+        const val ISSUE_LIST = 100
     }
 }

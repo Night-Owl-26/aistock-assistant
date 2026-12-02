@@ -207,6 +207,7 @@ private fun MainScaffold(vm: MainViewModel, startTalking: Boolean, openChat: Boo
                 composable("account") { com.aistock.assistant.features.account.AccountScreen(nav) }
                 composable("plan") { com.aistock.assistant.features.account.PlanScreen(nav) }
                 composable("logins") { com.aistock.assistant.features.account.LoginsScreen(nav) }
+                composable("sync") { com.aistock.assistant.features.settings.SyncScreen(nav, vm) }
                 composable("analysis") { com.aistock.assistant.features.reports.AnalysisScreen(nav) }
                 composable("call") { com.aistock.assistant.features.ai.CallStockyScreen(nav) }
 

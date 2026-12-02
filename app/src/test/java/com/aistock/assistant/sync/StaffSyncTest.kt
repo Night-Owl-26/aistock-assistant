@@ -56,6 +56,7 @@ class StaffSyncTest {
                         del -> "staff_cannot_delete"
                         t in setOf("work_items", "work_events", "followups") -> null
                         t in add || (staffMoney && t in money) -> if (exists) "staff_cannot_change" else null
+                        t in money -> "staff_money_off"
                         else -> "not_allowed"
                     }
                     if (why != null) { rejected.put(JSONObject().put("t", t).put("id", id).put("reason", why).put("data", cur?.data ?: JSONObject.NULL)); continue }
@@ -177,5 +178,74 @@ class StaffSyncTest {
         assertEquals(120L, staff.stock(id))
         assertEquals(30, owner.db.tradeDao().salesBetween(0, Long.MAX_VALUE).size)
         assertEquals(0, o.waiting()); assertEquals(0, s.waiting())
+    }
+
+    @Test
+    fun aRecordThatCannotBeWrittenYetStaysAndGoesInWhenItsParentArrives(): Unit = runBlocking {
+        val o = ownerSync(); val s = staffSync()
+        lateinit var id: String
+        asOwner { id = owner.product("Rice 1kg", stock = 100, sell = 60).id; assertTrue(o.syncNow()) }
+        asStaff { assertTrue(s.syncNow()) }
+        // The owner sells; the bill's header is held back by the server for a while, so its line arrives alone first.
+        asOwner { owner.trade.createSale(null, listOf(LineInput(id, 4_000, 6_000))).orThrow(); assertTrue(o.syncNow()) }
+        val key = server.rows.keys.single { it.startsWith("sales/") }
+        val held = server.rows.remove(key)!!
+        asStaff {
+            assertTrue(s.syncNow())
+            assertEquals(1, s.status.value.stuck)
+            assertEquals("sale_items", s.stuck().single().table)
+            assertEquals(0, staff.db.tradeDao().salesBetween(0, Long.MAX_VALUE).size)
+            assertEquals(96L, staff.stock(id)) // the stock movement itself is not held up
+        }
+        // The header arrives: the waiting line goes in with it, nothing is left stuck.
+        server.rows[key] = held.copy(seq = ++server.seq)
+        asStaff {
+            assertTrue(s.syncNow())
+            assertEquals(0, s.status.value.stuck)
+            assertTrue(s.stuck().isEmpty())
+            val sale = staff.db.tradeDao().salesBetween(0, Long.MAX_VALUE).single().sale
+            assertEquals(1, staff.db.tradeDao().saleItems(sale.id).size)
+            assertEquals(96L, staff.stock(id))
+        }
+    }
+
+    @Test
+    fun refusedChangesAreListedAndCanBeSentAgainOnceAllowed(): Unit = runBlocking {
+        val o = ownerSync(); val s = staffSync()
+        lateinit var id: String
+        asOwner { id = owner.product("Shirt XL", stock = 10, sell = 450, buy = 300).id; assertTrue(o.syncNow()) }
+        asStaff { assertTrue(s.syncNow()) }
+
+        // The staff phone still thinks money entries are allowed, the server says no: the purchase stays on the phone
+        // (the server has no copy to put back) and is listed with the reason, not silently lost.
+        Access.setRole("staff", "Ravi", "S1", staffMoney = true)
+        val sup = staff.supplier("Kumar Traders")
+        staff.trade.createPurchase(sup, listOf(LineInput(id, 4_000, 30_000))).orThrow()
+        assertTrue(s.syncNow())
+        val refused = s.refused()
+        assertEquals(setOf("suppliers", "purchases", "purchase_items"), refused.map { it.table }.toSet())
+        assertTrue(refused.all { it.reason == "staff_money_off" && !it.undone })
+        assertEquals(3, s.status.value.refused)
+        assertEquals(0, s.waiting())
+
+        // A refused price change is put back from the server's copy and listed as undone.
+        val p = staff.db.productDao().byId(id)!!
+        staff.db.productDao().update(p.copy(sellingPrice = 1))
+        assertTrue(s.syncNow())
+        assertTrue(s.refused().single { it.table == "products" }.undone)
+        assertEquals(45_000L, staff.db.productDao().byId(id)!!.sellingPrice)
+
+        // The owner allows money entries; "send again" sends the purchase (not the undone price change) and it reaches the owner.
+        server.staffMoney = true
+        assertEquals(3, s.retryRefused())
+        assertTrue(s.syncNow())
+        assertEquals(listOf("products"), s.refused().map { it.table })
+        asOwner { assertTrue(o.syncNow()) }
+        assertEquals(listOf("Kumar Traders"), owner.db.partyDao().activeSuppliers().map { it.name })
+        assertEquals(1, owner.db.tradeDao().purchasesBetween(0, Long.MAX_VALUE).size)
+        assertEquals(14L, owner.stock(id))
+        s.clearRefused()
+        assertTrue(s.refused().isEmpty())
+        assertEquals(0, s.status.value.refused)
     }
 }

@@ -35,7 +35,7 @@ export const GEMINI_VOICES = ['Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Led
   'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat']
 
 export function speechApi(cfg, fetchImpl = fetch) {
-  const has = { whisper: () => !!cfg.whisperUrl, gemini: () => !!cfg.geminiKey }
+  const has = { whisper: () => !!cfg.whisperUrl, gemini: () => !!cfg.geminiKey, sarvam: () => !!cfg.sarvamKey, local: () => !!cfg.localTtsUrl }
   // Only Gemini (with the Gemini key) and Whisper (free, unlimited, on this server) are used. Gemini hears first unless
   // STT_PROVIDER=whisper; if it fails (rate limit) Whisper hears instead and Gemini rests for a while. Replies are
   // always spoken by Gemini, in the voice the owner picked in the app.
@@ -49,7 +49,8 @@ export function speechApi(cfg, fetchImpl = fetch) {
     return up.length ? up : first // all resting: try them anyway
   }
   const STT_ORDER = ['gemini', 'whisper']
-  const TTS_ORDER = ['gemini']
+  // Owned self-hosted voice first (no per-call limit), then Sarvam (fast), then Gemini — each a fallback for the last.
+  const TTS_ORDER = ['local', 'sarvam', 'gemini']
   /**
    * Out of credit: rest 6 hours (a balance does not come back by itself). Wrong key or rate limited: 30 minutes.
    * Server error or timeout: 2 minutes.
@@ -214,8 +215,39 @@ export function speechApi(cfg, fetchImpl = fetch) {
 
   const ttsProvider = () => ttsChain()[0] ?? null
 
+  /** Sarvam Bulbul: fast, natural Indian-language TTS. Returns a base64 WAV (the app reads its own header rate). */
+  async function synthesizeSarvam({ text, language }) {
+    const r = await fetchImpl(`${cfg.sarvamBase}/text-to-speech`, {
+      method: 'POST', signal: AbortSignal.timeout(20_000),
+      headers: { 'api-subscription-key': cfg.sarvamKey, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        text: String(text).slice(0, 1500),
+        target_language_code: language === 'ta-IN' ? 'ta-IN' : 'en-IN',
+        model: cfg.sarvamTtsModel,
+        ...(cfg.sarvamTtsVoice ? { speaker: cfg.sarvamTtsVoice } : {}),
+      }),
+    })
+    const b = await parse(r)
+    if (r.status !== 200) return { status: r.status, error: b?.error?.message || b?.message || `Sarvam ${r.status}` }
+    const audio = Array.isArray(b.audios) ? b.audios[0] : null
+    if (!audio) return { status: 502, error: 'Sarvam returned no audio' }
+    return { status: 200, audio, provider: 'sarvam', model: cfg.sarvamTtsModel }
+  }
+
+  /** This server's own TTS (server/tts, MMS-TTS on CPU). Returns a base64 WAV; the app reads its own header rate. */
+  async function synthesizeLocal({ text, language }) {
+    const r = await fetchImpl(`${cfg.localTtsUrl.replace(/\/$/, '')}/speak`, {
+      method: 'POST', signal: AbortSignal.timeout(30_000),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: String(text).slice(0, 1200), language: language === 'ta-IN' ? 'ta-IN' : 'en-IN' }),
+    })
+    const b = await parse(r)
+    if (r.status !== 200 || !b.audio) return { status: r.status === 200 ? 502 : r.status, error: b?.error || `local TTS ${r.status}` }
+    return { status: 200, audio: b.audio, provider: 'local', model: b.model }
+  }
+
   const hear = { whisper: recognizeWhisper, gemini: recognizeGemini }
-  const speak = { gemini: synthesizeGemini }
+  const speak = { local: synthesizeLocal, gemini: synthesizeGemini, sarvam: synthesizeSarvam }
 
   /**
    * The voice that answered last keeps answering while it works, so replies do not switch between voices (for
