@@ -1,5 +1,9 @@
 package com.aistock.assistant.features.account
 
+import androidx.compose.foundation.layout.padding
+
+import androidx.compose.foundation.layout.Column
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -133,12 +137,28 @@ fun PlanScreen(nav: AppNav, vm: AccountViewModel = hiltViewModel()) {
         if (i != null) {
             SectionTitle(stringResource(R.string.choose_plan))
             for (plan in i.plans) {
-                AppCard(Modifier.fillMaxWidth(), onClick = { chosen = plan.id }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(chosen == plan.id, { chosen = plan.id })
-                        Text("${plan.name} · ${Money.format(plan.priceMinor.toLong(), "₹")} / ${plan.periodDays} ${stringResource(R.string.days)}", style = MaterialTheme.typography.titleSmall)
+                // Pricing card: the chosen plan gets a strong outline and a tinted background.
+                val on = chosen == plan.id
+                androidx.compose.material3.Card(
+                    onClick = { chosen = plan.id }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = if (on) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(plan.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            RadioButton(on, { chosen = plan.id })
+                        }
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(Money.format(plan.priceMinor.toLong(), "₹"), style = MaterialTheme.typography.headlineMedium)
+                            Text(" / ${plan.periodDays} ${stringResource(R.string.days)}", style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(stringResource(R.string.plan_includes, plan.aiRequests, plan.voiceMinutes, plan.maxStaff), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(stringResource(R.string.plan_includes, plan.aiRequests, plan.voiceMinutes, plan.maxStaff), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             val plan = i.plans.firstOrNull { it.id == chosen } ?: i.plans.firstOrNull()

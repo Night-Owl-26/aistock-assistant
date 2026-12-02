@@ -200,7 +200,7 @@ class HandsFreeService : Service() {
         busy = true
         update(getString(R.string.understanding))
         scope.launch {
-            val reply = try { stocky.handle(command) } catch (e: Exception) { null }
+            val reply = try { stocky.handle(command, spoken = true) } catch (e: Exception) { null }
             busy = false
             if (reply == null) { say(getString(R.string.handsfree_problem)) { waitForWake() }; return@launch }
             if (reply.kind == ReplyKind.CONFIRM && stocky.needsOwnerCheck) {

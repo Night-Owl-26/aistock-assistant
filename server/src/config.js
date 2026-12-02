@@ -30,6 +30,9 @@ export function loadConfig(env = process.env) {
     liveUpstreamUrl: get('GEMINI_LIVE_UPSTREAM_URL', 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent'),
     liveMaxSeconds: Number(get('LIVE_MAX_SECONDS', 600)),
     // Which service hears the owner first: gemini (default) or whisper. Replies are always spoken by Gemini.
+    // SPEECH_MODE=own: hearing and speaking ONLY by this server's own voice service (server/voice: WHISPER_URL and
+    // LOCAL_TTS_URL pointing at it). Sarvam and Gemini are never called for speech, and Gemini Live voice is off.
+    speechOwnOnly: get('SPEECH_MODE', '') === 'own',
     sttProvider: get('STT_PROVIDER', 'gemini'),
     // TTS: 'sarvam' (Bulbul — ~3-4x faster and more natural, needs SARVAM_API_KEY) or 'gemini'. Sarvam falls back to
     // Gemini automatically if it is not configured or fails.
@@ -39,6 +42,7 @@ export function loadConfig(env = process.env) {
     sarvamTtsModel: get('SARVAM_TTS_MODEL', 'bulbul:v3'),
     // Optional Sarvam speaker name; empty uses the model's default voice.
     sarvamTtsVoice: get('SARVAM_TTS_VOICE', ''),
+    sarvamTtsPace: Math.min(2, Math.max(0.5, Number(get('SARVAM_TTS_PACE', '1.1')) || 1.1)),
     // Self-hosted TTS on this server's own CPU (server/tts, MMS-TTS). When set it speaks first — owned, no per-call
     // limits — and Sarvam/Gemini remain the automatic fallback. Started with COMPOSE_PROFILES=localtts: http://tts:9100
     localTtsUrl: get('LOCAL_TTS_URL', ''),

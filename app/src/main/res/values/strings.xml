@@ -106,8 +106,6 @@
     <string name="call_note_saved">Saved in their history</string>
     <string name="call_note_title">How did the call with %1$s go?</string>
     <string name="call_person">Call %1$s</string>
-    <string name="call_stocky">Call Stocky</string>
-    <string name="call_stocky_sub">Talk hands-free, like a phone call</string>
     <string name="call_support">Call for help: %1$s</string>
     <string name="call_title">Stocky</string>
     <string name="call_unmute">Unmute</string>
@@ -876,4 +874,6 @@
     <string name="retry">Try again</string>
     <string name="voice_phone_used">The last reply was read by the phone\'s voice because the Gemini voice did not answer: %1$s. It is tried again in a few minutes.</string>
     <string name="voice_server_problem">Your Thodar server could not turn the voice into text right now (%1$s). Try again, or type.</string>
+    <string name="voice_credits_title">Voice and speech credits</string>
+    <string name="voice_credits">Stocky\'s voice: indic-tiny-tts by Sulabh Katiyar (CC-BY-4.0), trained on the AI4Bharat Rasa dataset (CC-BY-4.0), with the Vocos vocoder (MIT). Speech recognition: AI4Bharat IndicConformer (MIT) and NVIDIA Parakeet TDT 0.6B v2 (CC-BY-4.0), run with sherpa-onnx (Apache-2.0).</string>
 </resources>

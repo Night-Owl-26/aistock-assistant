@@ -163,7 +163,7 @@ class AssistantViewModel @Inject constructor(
         val t = text.trim()
         if (t.isEmpty() || _busy.value) return
         voiceExchange = fromVoice
-        run(fromVoice, userText = t) { stocky.handle(t) }
+        run(fromVoice, userText = t) { stocky.handle(t, spoken = fromVoice) }
     }
 
     fun confirm() {

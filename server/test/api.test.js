@@ -11,6 +11,7 @@ import { sha256 as sha } from '../src/auth.js'
 const url = process.env.TEST_DATABASE_URL ?? 'postgres://postgres@localhost:55432/aistock_test?host=/srv/pgtest'
 let pool, app
 const sentMail = []
+let mailDown = false
 const google = { calls: [], tokenFails: false, altRejected: false, ttsVoiceMissing: false, sttDown: false, geminiDown: false, rzpStatus: 'created', rzpCalls: [] }
 
 function fakeFetch(u, init) {
@@ -50,7 +51,7 @@ before(async () => {
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;')
   await migrate(pool)
   const cfg = loadConfig({ DATABASE_URL: url, JWT_SECRET: 'x'.repeat(40), GEMINI_API_KEY: 'server-key', ADMIN_TOKEN: 'admin-secret-token', GEMINI_BASE_URL: 'https://google.test', GOOGLE_CLOUD_API_KEY: 'cloud-key', GOOGLE_STT_BASE_URL: 'https://stt.test', GOOGLE_TTS_BASE_URL: 'https://tts.test', REGISTER_PER_HOUR: '1000', LIVE_MODE: 'token', UPI_ID: 'shop@okaxis', UPI_NAME: 'Thodar', RAZORPAY_KEY_ID: 'rzp_test_key', RAZORPAY_KEY_SECRET: 'rzp-secret', RAZORPAY_BASE_URL: 'https://rzp.test' })
-  app = await buildApp({ cfg, pool, fetchImpl: fakeFetch, mailTransport: { sendMail: async (m) => { sentMail.push(m) } } })
+  app = await buildApp({ cfg, pool, fetchImpl: fakeFetch, mailTransport: { sendMail: async (m) => { if (mailDown) throw new Error('EAUTH'); sentMail.push(m) } } })
 })
 after(async () => { await app?.close(); await pool?.end() })
 
@@ -389,6 +390,14 @@ test('forgot password: emailed code sets a new password once, signs out other ph
   assert.equal((await call('POST', '/v1/auth/login', { body: { email: 'forgot@shop.in', password: 'correct horse 1' } })).status, 401, 'old password no longer works')
   assert.equal((await call('POST', '/v1/auth/login', { body: { email: 'forgot@shop.in', password: 'newpassword1' } })).status, 200)
   assert.equal((await call('POST', '/v1/auth/refresh', { body: { refreshToken: a.refreshToken } })).status, 401, 'other phones must sign in again')
+
+  // A failed send is reported to the phone (it used to say "code sent" while nothing was sent).
+  mailDown = true
+  const down = await call('POST', '/v1/auth/forgot', { body: { email: 'forgot@shop.in' } })
+  mailDown = false
+  assert.equal(down.status, 503)
+  assert.equal(down.json.code ?? down.json.error, 'mail_failed')
+  assert.equal((await call('GET', '/healthz')).json.mail.ok, false, 'health shows the SMTP failure')
 
   assert.equal((await call('POST', '/admin/password-code', { body: { email: 'forgot@shop.in' } })).status, 401)
   const byAdmin = await call('POST', '/admin/password-code', { headers: { authorization: 'Bearer admin-secret-token' }, body: { email: 'forgot@shop.in' } })

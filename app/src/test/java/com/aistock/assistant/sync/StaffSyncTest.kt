@@ -81,6 +81,30 @@ class StaffSyncTest {
     private suspend fun asOwner(block: suspend () -> Unit) { Access.setRole("owner", "Kumar"); block() }
     private suspend fun asStaff(block: suspend () -> Unit) { Access.setRole("staff", "Ravi", "S1"); block() }
 
+    /** Bug: signing out of account 1 and into account 2 kept showing account 1's business on Home. */
+    @Test
+    fun signingInToAnotherAccountClearsTheFirstAccountsBusiness(): Unit = runBlocking {
+        val o = ownerSync()
+        asOwner {
+            owner.db.metaDao().saveBusiness(com.aistock.assistant.database.BusinessEntity("local", "First Shop", "A", "INR", "₹", "en", 0, 0))
+            owner.product("Shirt XL", stock = 10)
+            owner.customer("Raju")
+            assertTrue(o.syncNow())
+            // Same account again: nothing is cleared.
+            assertEquals(false, o.bindTo("b1", "owner", "First Shop"))
+            assertEquals(1, owner.db.partyDao().activeCustomers().size)
+        }
+        val engine = SyncEngine(owner.db, server.transport("owner", "Kumar"), beforeReplace = { replaced++ })
+        asOwner {
+            assertTrue(engine.bindTo("b2", "owner", "Second Shop"))
+            assertEquals(1, replaced) // a backup was made first
+            assertEquals(0, owner.db.partyDao().activeCustomers().size)
+            assertEquals(0, owner.db.productDao().count())
+            assertEquals("Second Shop", owner.db.metaDao().business()!!.name)
+            assertEquals(0, engine.waiting()) // the first account's records are not sent to the second
+        }
+    }
+
     @Test
     fun ownerAndStaffShareStockAndBills(): Unit = runBlocking {
         val o = ownerSync(); val s = staffSync()

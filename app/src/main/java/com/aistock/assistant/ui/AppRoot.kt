@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -157,7 +158,7 @@ private fun MainScaffold(vm: MainViewModel, startTalking: Boolean, openChat: Boo
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (showBar) NavigationBar {
+                if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
                     for (item in tabs) {
                         NavigationBarItem(
                             selected = currentRoute.substringBefore('?') == item.base,
@@ -174,13 +175,27 @@ private fun MainScaffold(vm: MainViewModel, startTalking: Boolean, openChat: Boo
                                 }
                             },
                             icon = { Icon(painterResource(item.icon), contentDescription = null) },
+                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                            ),
                             label = { Text(item.module?.let { moduleTitle(cfg, it) } ?: stringResource(item.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }
             },
         ) { padding ->
-            NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
+            // Pages slide in from the side and fade, like modern apps; going back reverses it.
+            val slide = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            val fade = androidx.compose.animation.core.tween<Float>(220)
+            NavHost(
+                navController, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+                enterTransition = { androidx.compose.animation.slideInHorizontally(slide) { it / 6 } + androidx.compose.animation.fadeIn(fade) },
+                exitTransition = { androidx.compose.animation.fadeOut(fade) },
+                popEnterTransition = { androidx.compose.animation.fadeIn(fade) },
+                popExitTransition = { androidx.compose.animation.slideOutHorizontally(slide) { it / 6 } + androidx.compose.animation.fadeOut(fade) },
+            ) {
                 composable("home") { DashboardScreen(nav) }
                 composable("inventory?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) {
                     InventoryScreen(nav, it.arguments?.getInt("tab") ?: 0)
@@ -209,7 +224,6 @@ private fun MainScaffold(vm: MainViewModel, startTalking: Boolean, openChat: Boo
                 composable("logins") { com.aistock.assistant.features.account.LoginsScreen(nav) }
                 composable("sync") { com.aistock.assistant.features.settings.SyncScreen(nav, vm) }
                 composable("analysis") { com.aistock.assistant.features.reports.AnalysisScreen(nav) }
-                composable("call") { com.aistock.assistant.features.ai.CallStockyScreen(nav) }
 
                 composable("product?id={id}", arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null })) {
                     ProductFormScreen(nav, it.arguments?.getString("id"))

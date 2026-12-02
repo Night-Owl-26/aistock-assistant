@@ -19,8 +19,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -108,12 +106,12 @@ fun FollowupsScreen(nav: AppNav, vm: WorkViewModel = hiltViewModel()) {
     val addLabel = stringResource(R.string.add_followup)
     Scaffold(
         topBar = { AppTopBar(stringResource(R.string.followups), nav.back) },
-        floatingActionButton = { ExtendedFloatingActionButton(onClick = { adding = true }, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = addLabel }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(R.string.add_followup)) }) },
+        floatingActionButton = { com.aistock.assistant.ui.components.ModernFab(onClick = { adding = true }, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = addLabel }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(R.string.add_followup)) }) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(tab == "PENDING", { tab = "PENDING" }, label = { Text(stringResource(R.string.f_pending)) })
-                FilterChip(tab == "DONE", { tab = "DONE" }, label = { Text(stringResource(R.string.f_done)) })
+                com.aistock.assistant.ui.components.ModernChip(tab == "PENDING", { tab = "PENDING" }, label = { Text(stringResource(R.string.f_pending)) })
+                com.aistock.assistant.ui.components.ModernChip(tab == "DONE", { tab = "DONE" }, label = { Text(stringResource(R.string.f_done)) })
             }
             val shown = list.filter { if (tab == "PENDING") it.status == "PENDING" else it.status != "PENDING" }
             if (shown.isEmpty()) EmptyState(stringResource(R.string.nothing_here), stringResource(R.string.followups_hint))
@@ -338,7 +336,7 @@ fun BusinessSetupScreen(nav: AppNav, vm: WorkViewModel = hiltViewModel()) {
         }
         SectionTitle(stringResource(R.string.modules))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (m in Module.entries) FilterChip(m in modules, { modules = if (m in modules) modules - m else modules + m }, label = { Text(moduleLabel(m)) })
+            for (m in Module.entries) com.aistock.assistant.ui.components.ModernChip(m in modules, { modules = if (m in modules) modules - m else modules + m }, label = { Text(moduleLabel(m)) })
         }
         for (m in modules.filter { it.isWork && it != Module.TASKS && it != Module.APPOINTMENTS && it != Module.ORDERS }) {
             TextInput(stringResource(R.string.steps_for, moduleLabel(m)), stages.value[m].orEmpty(), { stages.value = stages.value + (m to it) }, capitalize = false, singleLine = false)

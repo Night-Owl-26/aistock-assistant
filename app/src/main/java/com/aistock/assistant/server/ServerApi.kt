@@ -46,6 +46,12 @@ class ServerApi @Inject constructor(private val settings: SettingsStore) {
     /** False when the server has no Gemini key: real-time voice is then not offered (typed chat may use another model). */
     @Volatile var liveReady: Boolean = true
 
+    /**
+     * Set at app start (by [com.aistock.assistant.AIStockApp]) to [com.aistock.assistant.sync.SyncEngine.bindTo]:
+     * runs after the server accepted a sign-in and before the app shows that account. (businessId, role, businessName)
+     */
+    @Volatile var onAccountChosen: (suspend (String, String, String) -> Unit)? = null
+
     val signedIn: Boolean get() = settings.current.value.serverUrl.isNotBlank() && settings.current.value.serverBusinessId.isNotBlank()
     private val base: String get() = settings.current.value.serverUrl.trimEnd('/')
     val businessId: String get() = settings.current.value.serverBusinessId
@@ -158,6 +164,8 @@ class ServerApi @Inject constructor(private val settings: SettingsStore) {
         settings.setServerUrl(url)
         val o = send("POST", "/v1/auth/register", JSONObject().put("email", email).put("password", password).put("name", name).put("businessName", businessName), null).let { (c, b) -> parse(c, b) }
         remember(o)
+        // A new account starts clean when this phone held another account's business.
+        onAccountChosen?.invoke(o.getString("businessId"), "owner", businessName)
         if (!settings.setServerSession(url, email.trim().lowercase(), o.getString("businessId"), o.getString("refreshToken"))) throw ServerException(0, "keystore", "This phone could not store the sign-in securely.")
         settings.setMember("owner", "", name.ifBlank { email.substringBefore('@') }, false)
         try { refreshPlan() } catch (e: Exception) { }
@@ -187,6 +195,8 @@ class ServerApi @Inject constructor(private val settings: SettingsStore) {
         val first = me.getJSONArray("businesses").optJSONObject(0) ?: throw ServerException(0, "no_business", "This account has no business.")
         // Role first: sync starts as soon as the business is set, and must already know this is a staff login.
         rememberMember(me, first)
+        // Before the screens open: clear the previous account's business from this phone if it is a different one.
+        onAccountChosen?.invoke(first.getString("id"), first.optString("role", "owner"), first.optString("name"))
         settings.setServerBusiness(first.getString("id"))
         try { refreshPlan() } catch (e: Exception) { }
     }

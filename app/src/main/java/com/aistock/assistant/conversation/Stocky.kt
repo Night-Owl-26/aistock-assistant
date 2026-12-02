@@ -108,7 +108,8 @@ class Stocky(
         summary = ctx["summary"].orEmpty()
     }
 
-    suspend fun handle(input: String): AssistantReply {
+    /** [spoken]: the owner said it aloud and will hear the reply, so Stocky answers short and conversational. */
+    suspend fun handle(input: String, spoken: Boolean = false): AssistantReply {
         val text = input.trim()
         if (text.isEmpty()) return engine.handle(text)
         val client = try { llm() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
@@ -118,7 +119,7 @@ class Stocky(
             lastSource = if (client == null) "local" else lastSource
             engine.handle(text)
         } else {
-            val turn = TurnState(cardWasShown = engine.awaitingConfirmation)
+            val turn = TurnState(cardWasShown = engine.awaitingConfirmation, spoken = spoken)
             try {
                 engine.commandText = text
                 val r = converse(client, text, turn)
@@ -212,7 +213,7 @@ class Stocky(
 
     private suspend fun converse(client: LlmClient, text: String, turn: TurnState): AssistantReply {
         val messages = ArrayList<LlmMessage>()
-        messages.add(LlmMessage.System(systemPrompt()))
+        messages.add(LlmMessage.System(if (turn.spoken) systemPrompt() + "\n\n" + SPOKEN_STYLE else systemPrompt()))
         for (t in turns) messages.add(if (t.role == "user") LlmMessage.User(t.text) else LlmMessage.Assistant(t.text))
         messages.add(LlmMessage.User(text))
 
@@ -251,7 +252,7 @@ class Stocky(
     }
 
     /** @param cardWasShown a confirmation card was already on screen when the owner sent this message */
-    private class TurnState(val cardWasShown: Boolean = false, val voice: Boolean = false) {
+    private class TurnState(val cardWasShown: Boolean = false, val voice: Boolean = false, val spoken: Boolean = false) {
         val fx = ToolEffects()
         var proposed = false
         var executed: AssistantReply? = null
@@ -695,6 +696,15 @@ EXTRACTING DETAILS: From one sentence take the product, size, quantity, unit, pr
 QUESTIONS: Ask only what is needed, one question at a time. Do not ask for confirmation on questions that only read data. Do not invent prices or other financial details for new items: ask.
 
 STYLE: Short, natural and warm, like a helpful person at the shop, not a program. Simple answers in one or two sentences. Use short lines or "• " bullets for lists. No markdown, no JSON, and never mention tools, functions or databases. Greet naturally and differently each time, using the time of day or what is going on in the business if useful.
+""".trim()
+
+        /** Turn-by-turn voice (heard, answered, read aloud): sound like a person, not a report. */
+        val SPOKEN_STYLE = """
+SPOKEN REPLY: The owner is talking to you and will HEAR your answer read aloud. Reply like a friendly shop assistant talking, not like a written report:
+- One or two short sentences (under 30 words) unless they asked for a list; for a list say the top three and offer the rest.
+- No markdown, no bullet points, no emojis, no headings, no brackets, no "Here is" / "Sure!" openers. Start with the answer itself.
+- Use contractions and everyday words ("you've got 12 left", "it's done"). In Tamil, speak colloquial spoken Tamil, not formal written Tamil.
+- Say numbers and money the way people say them ("twelve hundred rupees", "ஆயிரத்து இருநூறு ரூபாய்"), never "Rs." or "₹1,200.00".
 """.trim()
 
         val VOICE_STYLE = """

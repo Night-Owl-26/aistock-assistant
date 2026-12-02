@@ -224,3 +224,25 @@ test('a Tamil reply in English letters is written in Tamil script before it is s
   await api.synthesize({ text: 'சரி, 10 இருக்கு', language: 'ta-IN' })
   assert.equal(rewrites, 1)
 })
+
+test('own voice only: hearing and speaking never leave the server, even with Gemini and Sarvam keys set', async () => {
+  const cfg = loadConfig({ ...base, SPEECH_MODE: 'own', WHISPER_URL: 'http://voice:9200', LOCAL_TTS_URL: 'http://voice:9200', GEMINI_API_KEY: 'g', SARVAM_API_KEY: 's', TTS_PROVIDER: 'sarvam' })
+  const calls = []
+  let fail = false
+  const f = async (url, init) => {
+    calls.push({ url: String(url), body: JSON.parse(init.body) })
+    if (fail) return new Response(JSON.stringify({ error: 'busy' }), { status: 500 })
+    return new Response(JSON.stringify(String(url).endsWith('/speak') ? { audio: 'UklGRg==' } : { text: 'சரி' }), { status: 200 })
+  }
+  const api = speechApi(cfg, f)
+  assert.equal(api.sttProvider(), 'whisper')
+  assert.equal(api.ttsProvider(), 'local')
+  assert.equal((await api.recognize({ audio: 'AAAA', language: 'ta-IN', phrases: [] })).text, 'சரி')
+  await api.synthesize({ text: 'சரி', language: 'ta-IN', voice: 'Puck' })
+  assert.equal(calls.at(-1).url, 'http://voice:9200/speak')
+  assert.equal(calls.at(-1).body.voice, 'male', 'a male Gemini voice pick maps to the male own voice')
+  fail = true
+  await api.synthesize({ text: 'Hello', language: 'en-IN' })
+  await api.recognize({ audio: 'AAAA', language: 'en-IN', phrases: [] })
+  assert.ok(calls.every(c => c.url.startsWith('http://voice:9200/')), 'no call to Gemini or Sarvam, even when the own voice fails')
+})

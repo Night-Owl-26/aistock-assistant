@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -85,11 +86,16 @@ fun OnboardingScreen(vm: MainViewModel) {
                     1 -> Triple(R.drawable.ic_mic, R.string.onb_title_2, R.string.onb_body_2)
                     else -> Triple(R.drawable.ic_report, R.string.onb_title_3, R.string.onb_body_3)
                 }
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shape = CircleShape, modifier = Modifier.size(120.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(56.dp)) }
-                }
-                Spacer(Modifier.height(32.dp))
-                Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                // Gradient tile with the page icon: the brand moment of each intro page.
+                Box(
+                    Modifier.size(168.dp).background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)),
+                        androidx.compose.foundation.shape.RoundedCornerShape(48.dp),
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(76.dp)) }
+                Spacer(Modifier.height(40.dp))
+                Text(stringResource(title), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             } else {
@@ -105,7 +111,7 @@ fun OnboardingScreen(vm: MainViewModel) {
                         label = { Text(stringResource(R.string.pin_optional)) }, singleLine = true, isError = pinError != null,
                         supportingText = { Text(pinError ?: stringResource(R.string.pin_help)) },
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -125,7 +131,7 @@ fun OnboardingScreen(vm: MainViewModel) {
             if (page > 0) TextButton(onClick = { page-- }) { Text(stringResource(R.string.back)) }
             Spacer(Modifier.weight(1f))
             Button(
-                enabled = !saving, modifier = Modifier.height(52.dp),
+                enabled = !saving, modifier = Modifier.height(56.dp).widthIn(min = 140.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
                 onClick = {
                     if (page < 3) { page++; return@Button }
                     if (business.isBlank()) { businessError = ctx.getString(R.string.name_required); return@Button }
@@ -152,11 +158,15 @@ fun LockScreen(vm: MainViewModel) {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().imePadding().padding(32.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shape = CircleShape, modifier = Modifier.size(88.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(40.dp)) }
-        }
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
+        Box(
+            Modifier.size(96.dp).background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)),
+                androidx.compose.foundation.shape.RoundedCornerShape(30.dp),
+            ),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(44.dp)) }
+        Spacer(Modifier.height(28.dp))
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.enter_pin), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
@@ -165,11 +175,12 @@ fun LockScreen(vm: MainViewModel) {
             label = { Text(stringResource(R.string.pin)) }, singleLine = true, isError = error,
             supportingText = if (error) ({ Text(stringResource(R.string.wrong_pin)) }) else null,
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+            textStyle = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center, letterSpacing = androidx.compose.ui.unit.TextUnit(8f, androidx.compose.ui.unit.TextUnitType.Sp)),
         )
         Spacer(Modifier.height(16.dp))
         Button(
-            enabled = pin.length >= 4, modifier = Modifier.fillMaxWidth().height(52.dp),
+            enabled = pin.length >= 4, modifier = Modifier.fillMaxWidth().height(56.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
             onClick = { scope.launch { if (!vm.unlock(pin)) { error = true; pin = "" } } },
         ) { Text(stringResource(R.string.unlock)) }
     }

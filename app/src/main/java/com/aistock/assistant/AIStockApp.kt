@@ -29,6 +29,7 @@ class AIStockApp : Application() {
     @Inject lateinit var profileSync: com.aistock.assistant.server.ProfileSync
     @Inject lateinit var excelSync: com.aistock.assistant.excel.ExcelSync
     @Inject lateinit var staffSync: com.aistock.assistant.sync.SyncEngine
+    @Inject lateinit var server: com.aistock.assistant.server.ServerApi
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -37,6 +38,10 @@ class AIStockApp : Application() {
         profileSync.start()
         excelSync.start()
         staffSync.start()
+        server.onAccountChosen = { business, role, name ->
+            if (staffSync.bindTo(business, role, name)) profileSync.pullSoon()
+            staffSync.kick()
+        }
         val manager = getSystemService(NotificationManager::class.java)
         manager?.createNotificationChannel(NotificationChannel(CHANNEL_LOW_STOCK, "Low stock", NotificationManager.IMPORTANCE_DEFAULT))
         scope.launch {

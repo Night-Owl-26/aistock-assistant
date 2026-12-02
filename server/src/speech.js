@@ -34,6 +34,11 @@ export const GEMINI_VOICES = ['Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Led
   'Umbriel', 'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar', 'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima',
   'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat']
 
+/** The owner's voice pick in the app is a Gemini voice name; the own voice has a female and a male voice. */
+const MALE_VOICES = new Set(['Puck', 'Charon', 'Fenrir', 'Orus', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Algenib', 'Rasalgethi',
+  'Alnilam', 'Schedar', 'Achird', 'Zubenelgenubi', 'Sadachbia', 'Sadaltager'])
+export const ownVoice = (v) => v === 'male' || v === 'female' ? v : MALE_VOICES.has(v) ? 'male' : v ? 'female' : undefined
+
 export function speechApi(cfg, fetchImpl = fetch) {
   const has = { whisper: () => !!cfg.whisperUrl, gemini: () => !!cfg.geminiKey, sarvam: () => !!cfg.sarvamKey, local: () => !!cfg.localTtsUrl }
   // Only Gemini (with the Gemini key) and Whisper (free, unlimited, on this server) are used. Gemini hears first unless
@@ -42,15 +47,18 @@ export function speechApi(cfg, fetchImpl = fetch) {
   const down = new Map() // provider -> { until, reason }
   const isDown = (p) => { const d = down.get(p); if (d && d.until > Date.now()) return true; if (d) down.delete(p); return false }
   // Hearing and speaking rest separately: Gemini's voice limit running out must not stop Gemini from hearing.
+  // Own voice only: the self-hosted service is the one provider for hearing (whisper slot) and speaking (local slot).
+  const OWN = new Set(['whisper', 'local'])
   const chain = (kind, wanted, order) => {
-    const usable = order.filter(p => has[p]())
+    const usable = order.filter(p => has[p]() && (!cfg.speechOwnOnly || OWN.has(p)))
     const first = usable.includes(wanted) ? [wanted, ...usable.filter(p => p !== wanted)] : usable
     const up = first.filter(p => !isDown(`${kind}:${p}`))
     return up.length ? up : first // all resting: try them anyway
   }
   const STT_ORDER = ['gemini', 'whisper']
-  // Owned self-hosted voice first (no per-call limit), then Sarvam (fast), then Gemini — each a fallback for the last.
-  const TTS_ORDER = ['local', 'sarvam', 'gemini']
+  // Natural voices first: Sarvam Bulbul (fast, Indian) and Gemini. The self-hosted MMS-TTS on the server CPU sounds
+  // robotic and is slow on a small VM, so it only speaks when both of those fail (it never "sticks", see ttsChain).
+  const TTS_ORDER = ['sarvam', 'gemini', 'local']
   /**
    * Out of credit: rest 6 hours (a balance does not come back by itself). Wrong key or rate limited: 30 minutes.
    * Server error or timeout: 2 minutes.
@@ -64,7 +72,7 @@ export function speechApi(cfg, fetchImpl = fetch) {
   const attempt = async (fn) => {
     try { return await fn() } catch (err) { return { status: err?.name === 'TimeoutError' || err?.name === 'AbortError' ? 408 : 0, error: err?.message || String(err) } }
   }
-  const sttProvider = () => chain('stt', cfg.sttProvider, STT_ORDER)[0] ?? null
+  const sttProvider = () => chain('stt', cfg.speechOwnOnly ? 'whisper' : cfg.sttProvider, STT_ORDER)[0] ?? null
 
   /** Whisper on this server's own CPU: free, unlimited, nothing leaves the server. */
   async function recognizeWhisper({ audio, language, phrases }) {
@@ -225,6 +233,8 @@ export function speechApi(cfg, fetchImpl = fetch) {
         target_language_code: language === 'ta-IN' ? 'ta-IN' : 'en-IN',
         model: cfg.sarvamTtsModel,
         ...(cfg.sarvamTtsVoice ? { speaker: cfg.sarvamTtsVoice } : {}),
+        // A little quicker than default sounds more like a person at the counter (SARVAM_TTS_PACE, 0.5-2).
+        pace: cfg.sarvamTtsPace,
       }),
     })
     const b = await parse(r)
@@ -235,11 +245,11 @@ export function speechApi(cfg, fetchImpl = fetch) {
   }
 
   /** This server's own TTS (server/tts, MMS-TTS on CPU). Returns a base64 WAV; the app reads its own header rate. */
-  async function synthesizeLocal({ text, language }) {
+  async function synthesizeLocal({ text, language, voice }) {
     const r = await fetchImpl(`${cfg.localTtsUrl.replace(/\/$/, '')}/speak`, {
       method: 'POST', signal: AbortSignal.timeout(30_000),
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text: String(text).slice(0, 1200), language: language === 'ta-IN' ? 'ta-IN' : 'en-IN' }),
+      body: JSON.stringify({ text: String(text).slice(0, 1200), language: language === 'ta-IN' ? 'ta-IN' : 'en-IN', voice: ownVoice(voice) }),
     })
     const b = await parse(r)
     if (r.status !== 200 || !b.audio) return { status: r.status === 200 ? 502 : r.status, error: b?.error || `local TTS ${r.status}` }
@@ -255,8 +265,11 @@ export function speechApi(cfg, fetchImpl = fetch) {
    */
   let lastVoice = null
   const ttsChain = () => {
-    const c = chain('tts', cfg.ttsProvider, TTS_ORDER)
-    return lastVoice && c.includes(lastVoice) && !isDown(`tts:${lastVoice}`) ? [lastVoice, ...c.filter(p => p !== lastVoice)] : c
+    // TTS_PROVIDER=local is ignored as a first choice (old setting): the robotic CPU voice is only a fallback.
+    const wanted = cfg.speechOwnOnly ? 'local' : cfg.ttsProvider === 'local' ? null : cfg.ttsProvider
+    const c = chain('tts', wanted, TTS_ORDER)
+    const sticky = lastVoice && lastVoice !== 'local' && c.includes(lastVoice) && !isDown(`tts:${lastVoice}`)
+    return sticky ? [lastVoice, ...c.filter(p => p !== lastVoice)] : c
   }
 
   /** Tries each provider in turn until one answers; a failing one rests for a while. */

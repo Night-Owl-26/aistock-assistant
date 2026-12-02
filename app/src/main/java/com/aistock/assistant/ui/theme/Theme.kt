@@ -17,45 +17,46 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
+// A clean, modern look: cool neutral background, white cards outlined (not shadowed), one confident accent.
 private val Light = lightColorScheme(
-    primary = Color(0xFF0B6B5B), onPrimary = Color.White,
-    primaryContainer = Color(0xFFBFEFE3), onPrimaryContainer = Color(0xFF00201A),
-    secondary = Color(0xFF4A635C), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD5EAE3), onSecondaryContainer = Color(0xFF06201A),
-    tertiary = Color(0xFF8A5A00), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDDB0), onTertiaryContainer = Color(0xFF2C1A00),
-    error = Color(0xFFB3261E), onError = Color.White,
-    errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B),
-    background = Color(0xFFF6F8F7), onBackground = Color(0xFF171D1B),
-    surface = Color(0xFFF6F8F7), onSurface = Color(0xFF171D1B),
-    surfaceVariant = Color(0xFFE3EAE7), onSurfaceVariant = Color(0xFF434C49),
-    outline = Color(0xFF727C78), outlineVariant = Color(0xFFC6CFCB),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFEEF2F0), surfaceContainerHigh = Color(0xFFE8EDEA), surfaceContainerHighest = Color(0xFFE2E8E5),
+    primary = Color(0xFF0D7A68), onPrimary = Color.White,
+    primaryContainer = Color(0xFFCDF3E9), onPrimaryContainer = Color(0xFF002019),
+    secondary = Color(0xFF4F6660), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE2F1EC), onSecondaryContainer = Color(0xFF0B201B),
+    tertiary = Color(0xFFB26A00), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFE3BF), onTertiaryContainer = Color(0xFF2C1A00),
+    error = Color(0xFFD93A2B), onError = Color.White,
+    errorContainer = Color(0xFFFFE4E0), onErrorContainer = Color(0xFF5C0B04),
+    background = Color(0xFFF4F6F8), onBackground = Color(0xFF111827),
+    surface = Color(0xFFF4F6F8), onSurface = Color(0xFF111827),
+    surfaceVariant = Color(0xFFE8ECF0), onSurfaceVariant = Color(0xFF5B6472),
+    outline = Color(0xFF8A94A3), outlineVariant = Color(0xFFE1E6EC),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFF0F3F6), surfaceContainerHigh = Color(0xFFEAEEF2), surfaceContainerHighest = Color(0xFFE3E8ED),
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF7FD8C4), onPrimary = Color(0xFF00382E),
-    primaryContainer = Color(0xFF005144), onPrimaryContainer = Color(0xFFBFEFE3),
-    secondary = Color(0xFFB1CCC4), onSecondary = Color(0xFF1C352F),
-    secondaryContainer = Color(0xFF2B4640), onSecondaryContainer = Color(0xFFCCE8DF),
+    primary = Color(0xFF5EE0C3), onPrimary = Color(0xFF00382E),
+    primaryContainer = Color(0xFF0A4F43), onPrimaryContainer = Color(0xFFCDF3E9),
+    secondary = Color(0xFFB4CCC5), onSecondary = Color(0xFF1C352F),
+    secondaryContainer = Color(0xFF223330), onSecondaryContainer = Color(0xFFD5EAE3),
     tertiary = Color(0xFFFFC857), onTertiary = Color(0xFF452B00),
-    tertiaryContainer = Color(0xFF634000), onTertiaryContainer = Color(0xFFFFDDB0),
-    error = Color(0xFFF2B8B5), onError = Color(0xFF601410),
-    errorContainer = Color(0xFF8C1D18), onErrorContainer = Color(0xFFF9DEDC),
-    background = Color(0xFF0F1413), onBackground = Color(0xFFDEE4E1),
-    surface = Color(0xFF0F1413), onSurface = Color(0xFFDEE4E1),
-    surfaceVariant = Color(0xFF3F4946), onSurfaceVariant = Color(0xFFBEC9C5),
-    outline = Color(0xFF89938F), outlineVariant = Color(0xFF3F4946),
-    surfaceContainerLowest = Color(0xFF0A0F0E), surfaceContainerLow = Color(0xFF181E1C),
-    surfaceContainer = Color(0xFF1B2220), surfaceContainerHigh = Color(0xFF252C2A), surfaceContainerHighest = Color(0xFF303735),
+    tertiaryContainer = Color(0xFF5C3B00), onTertiaryContainer = Color(0xFFFFE3BF),
+    error = Color(0xFFFF8A7A), onError = Color(0xFF5C0B04),
+    errorContainer = Color(0xFF6E1A12), onErrorContainer = Color(0xFFFFE4E0),
+    background = Color(0xFF0B0F14), onBackground = Color(0xFFE6EAF0),
+    surface = Color(0xFF0B0F14), onSurface = Color(0xFFE6EAF0),
+    surfaceVariant = Color(0xFF1E2530), onSurfaceVariant = Color(0xFF9AA4B2),
+    outline = Color(0xFF6B7584), outlineVariant = Color(0xFF232B36),
+    surfaceContainerLowest = Color(0xFF080B0F), surfaceContainerLow = Color(0xFF131921),
+    surfaceContainer = Color(0xFF161D26), surfaceContainerHigh = Color(0xFF1C242E), surfaceContainerHighest = Color(0xFF242D38),
 )
 
 /** The accent of each colour theme, light and dark; backgrounds and text colours stay the same. */
 private data class Accent(val p: Long, val pc: Long, val opc: Long, val s: Long, val sc: Long, val dp: Long, val dpc: Long, val dopc: Long, val ds: Long, val dsc: Long)
 
 private val ACCENTS = mapOf(
-    "teal" to Accent(0xFF0B6B5B, 0xFFBFEFE3, 0xFF00201A, 0xFF4A635C, 0xFFD5EAE3, 0xFF7FD8C4, 0xFF005144, 0xFFBFEFE3, 0xFFB1CCC4, 0xFF2B4640),
+    "teal" to Accent(0xFF0D7A68, 0xFFCDF3E9, 0xFF002019, 0xFF4F6660, 0xFFE2F1EC, 0xFF5EE0C3, 0xFF0A4F43, 0xFFCDF3E9, 0xFFB4CCC5, 0xFF223330),
     "blue" to Accent(0xFF1F5FAF, 0xFFD5E3FF, 0xFF001B3E, 0xFF555F71, 0xFFD9E3F8, 0xFFA7C8FF, 0xFF00468C, 0xFFD5E3FF, 0xFFBDC7DC, 0xFF3E4759),
     "purple" to Accent(0xFF6A4BA8, 0xFFEADDFF, 0xFF22005D, 0xFF625B71, 0xFFE8DEF8, 0xFFD0BCFF, 0xFF51358E, 0xFFEADDFF, 0xFFCCC2DC, 0xFF4A4458),
     "saffron" to Accent(0xFFA14F00, 0xFFFFDCC4, 0xFF331200, 0xFF755845, 0xFFFFDCC6, 0xFFFFB683, 0xFF7B3B00, 0xFFFFDCC4, 0xFFE5BFA8, 0xFF5B4130),
@@ -69,8 +70,8 @@ private fun androidx.compose.material3.ColorScheme.with(a: Accent, dark: Boolean
 )
 
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(32.dp),
 )
 
 @Composable
@@ -81,12 +82,16 @@ fun AIStockTheme(mode: String, color: String = "teal", content: @Composable () -
         else -> isSystemInDarkTheme()
     }
     val base = Typography()
+    // Bold, slightly tighter headings and figures read as modern; body text stays at the default comfortable size.
     val typography = base.copy(
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold),
         titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = base.labelLarge.copy(fontSize = 15.sp),
+        titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
+        labelLarge = base.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
     )
     val view = LocalView.current
     if (!view.isInEditMode) {

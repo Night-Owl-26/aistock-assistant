@@ -1,5 +1,9 @@
 package com.aistock.assistant.features.work
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import androidx.compose.foundation.layout.Box
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,8 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -101,14 +103,17 @@ fun WorkListScreen(nav: AppNav, moduleKey: String, showBack: Boolean, vm: WorkVi
     val flow = cfg.workflow(m)
     val newLabel = stringResource(R.string.new_item, moduleTitle(cfg, m, false))
     Scaffold(
-        topBar = { AppTopBar(moduleTitle(cfg, m), if (showBack) nav.back else null) },
+        topBar = {
+            if (showBack) AppTopBar(moduleTitle(cfg, m), nav.back)
+            else Box(Modifier.statusBarsPadding()) { com.aistock.assistant.ui.components.PageHeader(moduleTitle(cfg, m)) }
+        },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { nav.go("workform/${m.key}") }, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = newLabel }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(R.string.new_item, moduleTitle(cfg, m, false))) })
+            com.aistock.assistant.ui.components.ModernFab(onClick = { nav.go("workform/${m.key}") }, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = newLabel }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(R.string.new_item, moduleTitle(cfg, m, false))) })
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((k, label) in listOf("open" to R.string.f_open, "overdue" to R.string.f_overdue, "done" to R.string.f_done)) FilterChip(filter == k, { filter = k }, label = { Text(stringResource(label)) })
+                for ((k, label) in listOf("open" to R.string.f_open, "overdue" to R.string.f_overdue, "done" to R.string.f_done)) com.aistock.assistant.ui.components.ModernChip(filter == k, { filter = k }, label = { Text(stringResource(label)) })
             }
             val list = rows
             if (list == null) return@Column

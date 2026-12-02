@@ -1,6 +1,9 @@
 package com.aistock.assistant.features.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,14 +104,38 @@ fun DashboardScreen(nav: AppNav, vm: DashboardViewModel = hiltViewModel(), work:
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column {
-            val hour = java.time.LocalTime.now().hour
-            Text(
-                stringResource(when (hour) { in 5..11 -> R.string.greet_morning; in 12..16 -> R.string.greet_afternoon; else -> R.string.greet_evening }),
-                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
-            )
-            Text(st.businessName.ifBlank { stringResource(R.string.app_name) }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(fmtDate(System.currentTimeMillis()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Header: greeting, business and today's sales on a soft gradient.
+        val hour = java.time.LocalTime.now().hour
+        val canSeeMoney = com.aistock.assistant.data.Access.can(com.aistock.assistant.data.Access.Perm.MANAGE)
+        Surface(
+            shape = RoundedCornerShape(28.dp), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                Modifier.background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.78f).compositeOver(Color(0xFF0B3B5B))),
+                    ),
+                ).padding(20.dp),
+            ) {
+                Text(
+                    stringResource(when (hour) { in 5..11 -> R.string.greet_morning; in 12..16 -> R.string.greet_afternoon; else -> R.string.greet_evening }),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                )
+                Text(st.businessName.ifBlank { stringResource(R.string.app_name) }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(fmtDate(System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f))
+                Spacer(Modifier.height(18.dp))
+                Text(stringResource(R.string.todays_sales), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f))
+                Text(money(st.sales), style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable(role = Role.Button) { nav.go("transactions?tab=0") })
+                if (canSeeMoney) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HeroChip(stringResource(R.string.todays_purchases), money(st.purchases), Modifier.weight(1f)) { nav.go("transactions?tab=1") }
+                        HeroChip(stringResource(R.string.todays_expenses), money(st.expenses), Modifier.weight(1f)) { nav.go("transactions?tab=2") }
+                    }
+                }
+            }
         }
 
         // Trial ending soon, ended (read-only), or a payment waiting to be checked.
@@ -150,31 +177,30 @@ fun DashboardScreen(nav: AppNav, vm: DashboardViewModel = hiltViewModel(), work:
             }
         }
 
-        // Ask AI
+        // Talk to Stocky
         Surface(
-            color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(24.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.ask_ai)) { nav.go("ai?listen=true") },
         ) {
-            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.ask_ai), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
-                    Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.tell_me_what_happened), style = MaterialTheme.typography.headlineSmall)
-                    Spacer(Modifier.height(4.dp))
-                    val handsFree by com.aistock.assistant.voice.HandsFree.running.collectAsState()
-                    Text(stringResource(if (handsFree) R.string.ask_ai_hint_handsfree else R.string.ask_ai_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f))
-                }
-                Spacer(Modifier.width(12.dp))
-                Surface(color = Color(0xFFFFC857), contentColor = Color(0xFF2C1A00), shape = CircleShape, shadowElevation = 6.dp, modifier = Modifier.size(76.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = CircleShape, modifier = Modifier.size(52.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.speak), modifier = Modifier.size(36.dp))
+                        Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.speak), modifier = Modifier.size(26.dp))
                     }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.tell_me_what_happened), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val handsFree by com.aistock.assistant.voice.HandsFree.running.collectAsState()
+                    Text(stringResource(if (handsFree) R.string.ask_ai_hint_handsfree else R.string.ask_ai_hint), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
 
         // Quick actions
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             QuickAction(R.drawable.ic_stock_in, stringResource(R.string.stock_in)) { nav.go("stockmove/in") }
             QuickAction(R.drawable.ic_stock_out, stringResource(R.string.stock_out)) { nav.go("stockmove/out") }
             QuickAction(R.drawable.ic_sale, stringResource(R.string.sale)) { nav.go("trade/sale") }
@@ -188,22 +214,14 @@ fun DashboardScreen(nav: AppNav, vm: DashboardViewModel = hiltViewModel(), work:
         val manage = com.aistock.assistant.data.Access.can(com.aistock.assistant.data.Access.Perm.MANAGE)
         if (!manage) {
             // A staff login sees the day's sales and low stock, not purchases, expenses or the shop's money position.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metric(stringResource(R.string.todays_sales), money(st.sales), Modifier.weight(1f)) { nav.go("transactions?tab=0") }
-                Metric(stringResource(R.string.low_stock_count), st.lowCount.toString(), Modifier.weight(1f), warn = st.lowCount > 0) { nav.go("inventory?tab=2") }
-            }
+            Metric(stringResource(R.string.low_stock_count), st.lowCount.toString(), Modifier.fillMaxWidth(), warn = st.lowCount > 0) { nav.go("inventory?tab=2") }
         } else {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Metric(stringResource(R.string.todays_sales), money(st.sales), Modifier.weight(1f)) { nav.go("transactions?tab=0") }
-            Metric(stringResource(R.string.todays_purchases), money(st.purchases), Modifier.weight(1f)) { nav.go("transactions?tab=1") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Metric(stringResource(R.string.todays_expenses), money(st.expenses), Modifier.weight(1f)) { nav.go("transactions?tab=2") }
             Metric(stringResource(R.string.low_stock_count), st.lowCount.toString(), Modifier.weight(1f), warn = st.lowCount > 0) { nav.go("inventory?tab=2") }
+            Metric(stringResource(R.string.stock_value), money(st.stockValue), Modifier.weight(1f), sub = stringResource(R.string.n_products, st.productCount)) { nav.go("inventory?tab=0") }
         }
 
         SectionTitle(stringResource(R.string.business_position))
-        Metric(stringResource(R.string.stock_value), money(st.stockValue), Modifier.fillMaxWidth(), sub = stringResource(R.string.n_products, st.productCount)) { nav.go("inventory?tab=0") }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Metric(stringResource(R.string.customer_outstanding), money(st.customerOutstanding), Modifier.weight(1f), sub = stringResource(R.string.to_receive)) { nav.go("parties/customer") }
             Metric(stringResource(R.string.supplier_outstanding), money(st.supplierOutstanding), Modifier.weight(1f), sub = stringResource(R.string.to_pay)) { nav.go("parties/supplier") }
@@ -214,6 +232,7 @@ fun DashboardScreen(nav: AppNav, vm: DashboardViewModel = hiltViewModel(), work:
             SectionTitle(stringResource(R.string.low_stock))
             for (p in st.low.take(5)) {
                 ListRow(
+                    leading = { com.aistock.assistant.ui.components.Avatar(p.name) }, trailingColor = MaterialTheme.colorScheme.error,
                     title = p.name, subtitle = stringResource(R.string.minimum_is, qtyText(p.minimumStock, p.unit)),
                     trailing = qtyText(p.currentStock, p.unit), onClick = { nav.go("product?id=${p.id}") },
                     badge = { WarnTag(stringResource(R.string.low_stock)) },
@@ -234,23 +253,39 @@ fun DashboardScreen(nav: AppNav, vm: DashboardViewModel = hiltViewModel(), work:
 @Composable
 private fun Metric(label: String, value: String, modifier: Modifier = Modifier, sub: String = "", warn: Boolean = false, onClick: () -> Unit) {
     AppCard(modifier, onClick = onClick) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).background(if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, CircleShape))
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+        Spacer(Modifier.height(10.dp))
         Text(value, style = MaterialTheme.typography.headlineSmall, color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** A figure on the gradient header (purchases, expenses). */
+@Composable
+private fun HeroChip(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(color = Color.White.copy(alpha = 0.16f), contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(16.dp),
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 @Composable
 private fun QuickAction(icon: Int, label: String, onClick: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = RoundedCornerShape(16.dp), modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+    Column(
+        Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.width(92.dp).padding(vertical = 14.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.size(56.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp)) }
         }
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }

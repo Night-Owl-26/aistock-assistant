@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -173,9 +172,9 @@ fun TradeFormScreen(nav: AppNav, kind: String, vm: TradeViewModel = hiltViewMode
             }
             SectionTitle(stringResource(R.string.payment))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = payMode == "full", onClick = { payMode = "full" }, label = { Text(stringResource(R.string.paid_in_full)) })
-                FilterChip(selected = payMode == "credit", onClick = { payMode = "credit" }, label = { Text(stringResource(R.string.credit)) })
-                FilterChip(selected = payMode == "part", onClick = { payMode = "part" }, label = { Text(stringResource(R.string.part_paid)) })
+                com.aistock.assistant.ui.components.ModernChip(selected = payMode == "full", onClick = { payMode = "full" }, label = { Text(stringResource(R.string.paid_in_full)) })
+                com.aistock.assistant.ui.components.ModernChip(selected = payMode == "credit", onClick = { payMode = "credit" }, label = { Text(stringResource(R.string.credit)) })
+                com.aistock.assistant.ui.components.ModernChip(selected = payMode == "part", onClick = { payMode = "part" }, label = { Text(stringResource(R.string.part_paid)) })
             }
             if (payMode == "part") NumberInput(stringResource(R.string.amount_paid_now), paid, { paid = it }, decimals = 2, suffix = currency)
             TextInput(stringResource(R.string.notes), notes, { notes = it }, singleLine = false, capitalize = false)

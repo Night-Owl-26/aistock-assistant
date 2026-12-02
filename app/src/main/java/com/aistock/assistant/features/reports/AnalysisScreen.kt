@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -126,7 +125,7 @@ fun AnalysisScreen(nav: AppNav, vm: AnalysisViewModel = hiltViewModel()) {
     FormPage(stringResource(R.string.analysis), nav.back) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((p, label) in listOf(AnalysisPeriod.WEEK to R.string.period_7d, AnalysisPeriod.MONTH to R.string.period_30d, AnalysisPeriod.QUARTER to R.string.period_3m, AnalysisPeriod.YEAR to R.string.period_12m)) {
-                FilterChip(st.period == p, { vm.load(p) }, label = { Text(stringResource(label)) })
+                com.aistock.assistant.ui.components.ModernChip(st.period == p, { vm.load(p) }, label = { Text(stringResource(label)) })
             }
         }
         if (st.loading) { Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@FormPage }

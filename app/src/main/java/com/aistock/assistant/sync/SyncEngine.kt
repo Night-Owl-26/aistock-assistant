@@ -201,6 +201,38 @@ class SyncEngine(
         }
     }
 
+    /**
+     * Called when an account signs in, BEFORE the app shows its screens. If this phone holds another account's
+     * business, that data is backed up and every business table is emptied (not only the synced ones: the business
+     * name, setup, Stocky chats, Excel links and so on too), so nothing of the first account shows under the second.
+     * The local business row is renamed to [businessName]; the records come down from the server on the next sync.
+     *
+     * The first sign-in of an owner on a phone that never belonged to an account keeps its data (it goes up).
+     * @return true when the phone's data was cleared
+     */
+    suspend fun bindTo(business: String, role: String, businessName: String): Boolean = mutex.withLock {
+        val bound = meta(BOUND)
+        if (bound == business) return@withLock false
+        if (bound == null && role == "owner") return@withLock false
+        val hasData = withContext(Dispatchers.IO) { SyncSchema.TABLES.any { t -> sdb.query("SELECT 1 FROM `$t` LIMIT 1").use { it.moveToFirst() } } }
+        if (hasData) try { beforeReplace() } catch (e: Exception) { log("backup before switch failed: $e") }
+        db.withTransaction {
+            applying(true)
+            try {
+                for (t in SyncSchema.TABLES.reversed()) sdb.execSQL("DELETE FROM `$t`")
+                for (t in ACCOUNT_TABLES) try { sdb.execSQL("DELETE FROM `$t`") } catch (e: Exception) { /* table missing in an old schema */ }
+                for (t in listOf("sync_outbox", "sync_inbox", "sync_stuck", "sync_refused")) sdb.execSQL("DELETE FROM $t")
+            } finally { applying(false) }
+            db.metaDao().business()?.let { b ->
+                db.metaDao().saveBusiness(b.copy(name = businessName.ifBlank { b.name }, updatedAt = System.currentTimeMillis()))
+            }
+            putMeta(CURSOR, "0")
+            putMeta(BOUND, business)
+        }
+        _status.value = SyncStatus()
+        true
+    }
+
     // ------------------------------------------------------------------ sending
 
     private suspend fun push() {
@@ -415,6 +447,11 @@ class SyncEngine(
     companion object {
         const val CURSOR = "sync_cursor"
         const val BOUND = "sync_business"
+        /** Business data that is not synced but still belongs to one account; emptied when another account signs in. */
+        val ACCOUNT_TABLES = listOf(
+            "business_profiles", "conversation_messages", "conversations", "ai_actions", "audit_logs",
+            "workbook_rows", "workbook_sheets", "column_maps", "reminders", "excel_links",
+        )
         /** Extra field on a product: its stock minus the sum of its movements (stock from before movements were kept). */
         const val BASE = "_base"
         const val PUSH_BATCH = 400

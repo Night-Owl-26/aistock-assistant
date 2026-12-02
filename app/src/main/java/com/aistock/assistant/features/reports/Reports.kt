@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -209,8 +208,8 @@ fun ReportsScreen(nav: AppNav, vm: ReportsViewModel = hiltViewModel()) {
             if (usesDates) {
                 item {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (k in DateKey.entries) FilterChip(selected = st.range == k.name, onClick = { vm.setRange(k) }, label = { Text(stringResource(dateKeyRes(k))) })
-                        FilterChip(selected = st.range == "CUSTOM", onClick = { vm.setCustom(st.from, st.to) }, label = { Text(stringResource(R.string.custom_dates)) })
+                        for (k in DateKey.entries) com.aistock.assistant.ui.components.ModernChip(selected = st.range == k.name, onClick = { vm.setRange(k) }, label = { Text(stringResource(dateKeyRes(k))) })
+                        com.aistock.assistant.ui.components.ModernChip(selected = st.range == "CUSTOM", onClick = { vm.setCustom(st.from, st.to) }, label = { Text(stringResource(R.string.custom_dates)) })
                     }
                 }
                 if (st.range == "CUSTOM") item {
@@ -222,10 +221,21 @@ fun ReportsScreen(nav: AppNav, vm: ReportsViewModel = hiltViewModel()) {
             }
             if (data != null) {
                 item {
-                    AppCard(Modifier.fillMaxWidth()) {
-                        for ((label, value) in data.summary) LabelValue(label, value, strong = true)
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(enabled = data.rows.isNotEmpty(), onClick = { saver.launch(vm.fileName(data.title)) }) { Text(stringResource(R.string.save_excel)) }
+                    // Summary as a highlighted card: the numbers the owner opened the report for.
+                    androidx.compose.material3.Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(18.dp)) {
+                            for ((label, value) in data.summary) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(value, style = MaterialTheme.typography.titleLarge)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            androidx.compose.material3.Button(enabled = data.rows.isNotEmpty(), onClick = { saver.launch(vm.fileName(data.title)) }, shape = MaterialTheme.shapes.small) {
+                                Text(stringResource(R.string.save_excel))
+                            }
+                        }
                     }
                 }
             }

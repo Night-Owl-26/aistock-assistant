@@ -106,8 +106,6 @@
     <string name="call_note_saved">அவங்க history-ல save ஆச்சு</string>
     <string name="call_note_title">%1$s கூட call எப்படி போச்சு?</string>
     <string name="call_person">%1$s-க்கு call</string>
-    <string name="call_stocky">Stocky-க்கு call</string>
-    <string name="call_stocky_sub">Phone call மாதிரி கை இல்லாம பேசுங்க</string>
     <string name="call_support">உதவிக்கு call: %1$s</string>
     <string name="call_title">Stocky</string>
     <string name="call_unmute">Unmute</string>
@@ -876,4 +874,6 @@
     <string name="retry">மீண்டும் முயல்</string>
     <string name="voice_phone_used">Gemini குரல் பதில் தராததால் கடைசி பதிலை phone குரல் படித்தது: %1$s. சில நிமிடங்களில் மீண்டும் முயலும்.</string>
     <string name="voice_server_problem">இப்போது உங்கள் Thodar server குரலை எழுத்தாக மாற்ற முடியவில்லை (%1$s). மீண்டும் முயலுங்கள், அல்லது type செய்யுங்கள்.</string>
+    <string name="voice_credits_title">குரல் மற்றும் பேச்சு நன்றி</string>
+    <string name="voice_credits">Stocky\'s voice: indic-tiny-tts by Sulabh Katiyar (CC-BY-4.0), trained on the AI4Bharat Rasa dataset (CC-BY-4.0), with the Vocos vocoder (MIT). Speech recognition: AI4Bharat IndicConformer (MIT) and NVIDIA Parakeet TDT 0.6B v2 (CC-BY-4.0), run with sherpa-onnx (Apache-2.0).</string>
 </resources>

@@ -20,8 +20,8 @@ android {
         applicationId = "com.aistock.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The Thodar server the app signs in to. Not a secret (owners only type email and password);
         // another build can point elsewhere with -PfollowerServer=https://...

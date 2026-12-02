@@ -42,6 +42,9 @@ class ProfileSync @Inject constructor(private val server: ServerApi, private val
 
     @Volatile private var lastPull = 0L
 
+    /** After switching accounts: the next sync brings this account's setup down straight away. */
+    fun pullSoon() { lastPull = 0L }
+
     /**
      * Brings the business setup made on another phone (the owner's) to this one: a staff phone gets the owner's
      * kind of business, steps and words. Runs at most every two minutes; a setup this phone has not sent yet is kept.

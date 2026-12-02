@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,7 +82,7 @@ fun ExpenseFormScreen(nav: AppNav, vm: TradeViewModel = hiltViewModel()) {
         NumberInput(stringResource(R.string.amount), amount, { amount = it; amountError = null }, decimals = 2, suffix = LocalCurrency.current, error = amountError)
         TextInput(stringResource(R.string.category), category, { category = it; categoryError = null }, error = categoryError)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (s in suggestions) FilterChip(selected = category == s, onClick = { category = s; categoryError = null }, label = { Text(s) })
+            for (s in suggestions) com.aistock.assistant.ui.components.ModernChip(selected = category == s, onClick = { category = s; categoryError = null }, label = { Text(s) })
         }
         DropdownField(stringResource(R.string.payment_method), methodOptions(), method, { method = it })
         DateField(stringResource(R.string.date), date, { date = it })
@@ -132,8 +131,8 @@ fun PaymentFormScreen(nav: AppNav, initialKind: String, initialPartyId: String?,
         },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = kind == "CUSTOMER", onClick = { if (kind != "CUSTOMER") { kind = "CUSTOMER"; partyId = null } }, label = { Text(stringResource(R.string.received_from_customer)) })
-            FilterChip(selected = kind == "SUPPLIER", onClick = { if (kind != "SUPPLIER") { kind = "SUPPLIER"; partyId = null } }, label = { Text(stringResource(R.string.paid_to_supplier)) })
+            com.aistock.assistant.ui.components.ModernChip(selected = kind == "CUSTOMER", onClick = { if (kind != "CUSTOMER") { kind = "CUSTOMER"; partyId = null } }, label = { Text(stringResource(R.string.received_from_customer)) })
+            com.aistock.assistant.ui.components.ModernChip(selected = kind == "SUPPLIER", onClick = { if (kind != "SUPPLIER") { kind = "SUPPLIER"; partyId = null } }, label = { Text(stringResource(R.string.paid_to_supplier)) })
         }
         PickerField(
             stringResource(if (kind == "CUSTOMER") R.string.customer else R.string.supplier), party?.name.orEmpty(),

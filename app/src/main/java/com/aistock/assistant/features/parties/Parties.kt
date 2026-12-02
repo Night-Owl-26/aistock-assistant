@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -102,7 +101,7 @@ fun PartyListScreen(nav: AppNav, kindRoute: String, vm: PartyViewModel = hiltVie
     Scaffold(
         topBar = { AppTopBar(stringResource(if (isCustomer) R.string.customers else R.string.suppliers), nav.back) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            com.aistock.assistant.ui.components.ModernFab(
                 onClick = { nav.go("party/$kindRoute") }, icon = { Icon(Icons.Default.Add, null) },
                 text = { Text(stringResource(if (isCustomer) R.string.add_customer else R.string.add_supplier)) },
             )
@@ -120,6 +119,8 @@ fun PartyListScreen(nav: AppNav, kindRoute: String, vm: PartyViewModel = hiltVie
                 LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(list, key = { it.id }) { p ->
                         ListRow(
+                            leading = { com.aistock.assistant.ui.components.Avatar(p.name) },
+                            trailingColor = if (p.balance > 0) (if (isCustomer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) else androidx.compose.ui.graphics.Color.Unspecified,
                             title = p.name, subtitle = listOf(p.phone, p.address).filter { it.isNotBlank() }.joinToString(" · "),
                             trailing = if (p.balance != 0L) money(Math.abs(p.balance)) else "",
                             trailingSub = when {

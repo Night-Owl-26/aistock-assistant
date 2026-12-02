@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -74,8 +75,22 @@ fun MoreScreen(nav: AppNav, vm: MainViewModel, cfg: com.aistock.assistant.busine
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.nav_more), style = MaterialTheme.typography.headlineSmall)
-        business?.let { Text(it.name + " · " + it.ownerName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(stringResource(R.string.nav_more), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+        // Who is signed in, as a profile card.
+        business?.let { b ->
+            AppCard(Modifier.fillMaxWidth(), onClick = { nav.go("account") }, padding = PaddingValues(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.aistock.assistant.ui.components.Avatar(b.name, 52.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(b.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        Text(listOf(b.ownerName, prefs.serverEmail).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+                }
+            }
+        }
         if (prefs.serverBusinessId.isNotBlank()) {
             // Staff sync: who is signed in here, and whether this phone is up to date with the others.
             val who = stringResource(when (prefs.role) { "staff" -> R.string.role_staff; "manager" -> R.string.role_manager; else -> R.string.role_owner })
@@ -98,7 +113,6 @@ fun MoreScreen(nav: AppNav, vm: MainViewModel, cfg: com.aistock.assistant.busine
         MenuRow(R.drawable.ic_people, stringResource(R.string.customers), stringResource(R.string.customers_sub)) { nav.go("parties/customer") }
         if (com.aistock.assistant.data.Access.can(com.aistock.assistant.data.Access.Perm.MONEY, prefs)) MenuRow(R.drawable.ic_people, stringResource(R.string.suppliers), stringResource(R.string.suppliers_sub)) { nav.go("parties/supplier") }
         if (manage) MenuRow(R.drawable.ic_chart, stringResource(R.string.analysis), stringResource(R.string.analysis_sub)) { nav.go("analysis") }
-        MenuRow(R.drawable.ic_call, stringResource(R.string.call_stocky), stringResource(R.string.call_stocky_sub)) { nav.go("call") }
         if (manage) MenuRow(R.drawable.ic_report, stringResource(R.string.reports), stringResource(R.string.reports_sub)) { nav.go("reports") }
         if ("inventory" !in tabRoutes && cfg.has(com.aistock.assistant.business.Module.INVENTORY)) MenuRow(R.drawable.ic_inventory, stringResource(R.string.nav_inventory), stringResource(R.string.inventory_sub)) { nav.go("inventory") }
         if ("transactions" !in tabRoutes) MenuRow(R.drawable.ic_receipt, stringResource(R.string.nav_transactions), stringResource(R.string.transactions_sub)) { nav.go("transactions") }
@@ -116,13 +130,19 @@ fun MoreScreen(nav: AppNav, vm: MainViewModel, cfg: com.aistock.assistant.busine
 
 @Composable
 private fun MenuRow(icon: Int, title: String, subtitle: String, onClick: () -> Unit) {
-    AppCard(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)) {
+    AppCard(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(16.dp))
+            // Icon in a soft rounded tile, like modern settings lists.
+            androidx.compose.material3.Surface(
+                color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), modifier = Modifier.size(42.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp)) }
+            }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
         }
@@ -355,6 +375,10 @@ fun SettingsScreen(nav: AppNav, vm: MainViewModel) {
             Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.version_n, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            // Required by the CC-BY-4.0 licences of the voice models on the Thodar server (server/voice/README.md).
+            Text(stringResource(R.string.voice_credits_title), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.voice_credits), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
     }

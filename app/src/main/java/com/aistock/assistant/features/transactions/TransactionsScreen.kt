@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -85,14 +84,12 @@ fun TransactionsScreen(nav: AppNav, initialTab: Int, vm: TradeViewModel = hiltVi
                 2 -> R.string.new_expense to "expense"
                 else -> R.string.new_payment to "payment"
             }
-            if (tab == 0 || com.aistock.assistant.data.Access.can(com.aistock.assistant.data.Access.Perm.MONEY)) ExtendedFloatingActionButton(onClick = { nav.go(route) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(label)) })
+            if (tab == 0 || com.aistock.assistant.data.Access.can(com.aistock.assistant.data.Access.Perm.MONEY)) com.aistock.assistant.ui.components.ModernFab(onClick = { nav.go(route) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(label)) })
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Text(stringResource(R.string.nav_transactions), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                titles.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(stringResource(t), maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
-            }
+            com.aistock.assistant.ui.components.PageHeader(stringResource(R.string.nav_transactions))
+            com.aistock.assistant.ui.components.PillTabs(titles.map { stringResource(it) }, tab, { tab = it })
             if (tab != 3) SearchField(query, { vm.query.value = it }, stringResource(R.string.search), Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
             val listPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (tab == 3) 12.dp else 0.dp, bottom = 96.dp)
             when (tab) {
@@ -103,6 +100,7 @@ fun TransactionsScreen(nav: AppNav, initialTab: Int, vm: TradeViewModel = hiltVi
                         items(sales, key = { it.sale.id }) { r ->
                             val s = r.sale
                             ListRow(
+                                leading = { com.aistock.assistant.ui.components.IconBubble(painterResource(R.drawable.ic_sale)) },
                                 title = r.partyName ?: stringResource(R.string.cash_sale),
                                 subtitle = s.invoiceNumber + " · " + fmtDate(s.date) + (if (s.createdBy.isNotBlank()) " · " + stringResource(R.string.entered_by, s.createdBy) else "") + (r.itemSummary?.let { "\n$it" } ?: ""),
                                 trailing = money(s.total),
@@ -120,6 +118,7 @@ fun TransactionsScreen(nav: AppNav, initialTab: Int, vm: TradeViewModel = hiltVi
                         items(purchases, key = { it.purchase.id }) { r ->
                             val s = r.purchase
                             ListRow(
+                                leading = { com.aistock.assistant.ui.components.IconBubble(painterResource(R.drawable.ic_purchase), tint = MaterialTheme.colorScheme.onTertiaryContainer, container = MaterialTheme.colorScheme.tertiaryContainer) },
                                 title = r.partyName ?: stringResource(R.string.cash_purchase),
                                 subtitle = s.purchaseNumber + " · " + fmtDate(s.date) + (if (s.createdBy.isNotBlank()) " · " + stringResource(R.string.entered_by, s.createdBy) else "") + (r.itemSummary?.let { "\n$it" } ?: ""),
                                 trailing = money(s.total),
@@ -136,6 +135,7 @@ fun TransactionsScreen(nav: AppNav, initialTab: Int, vm: TradeViewModel = hiltVi
                     else LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(expenses, key = { it.id }) { e ->
                             ListRow(
+                                leading = { com.aistock.assistant.ui.components.IconBubble(painterResource(R.drawable.ic_expense), tint = MaterialTheme.colorScheme.onErrorContainer, container = MaterialTheme.colorScheme.errorContainer) },
                                 title = e.category,
                                 subtitle = listOf(fmtDate(e.date), stringResource(methodRes(e.paymentMethod)), e.description).filter { it.isNotBlank() }.joinToString(" · "),
                                 trailing = money(e.amount),
@@ -153,6 +153,7 @@ fun TransactionsScreen(nav: AppNav, initialTab: Int, vm: TradeViewModel = hiltVi
                             val p = r.payment
                             val atBill = p.status == "BILL"
                             ListRow(
+                                leading = { com.aistock.assistant.ui.components.IconBubble(painterResource(R.drawable.ic_payment), tint = MaterialTheme.colorScheme.onSecondaryContainer, container = MaterialTheme.colorScheme.secondaryContainer) },
                                 title = r.partyName ?: p.reference.ifBlank { "—" },
                                 subtitle = stringResource(if (p.partyType == "CUSTOMER") R.string.received_from_customer else R.string.paid_to_supplier) + " · " + fmtDate(p.date) + " · " +
                                     (if (atBill) stringResource(R.string.paid_with_bill, p.reference) else stringResource(methodRes(p.paymentMethod))),

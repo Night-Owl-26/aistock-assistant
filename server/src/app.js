@@ -146,7 +146,7 @@ export async function buildApp({ cfg, pool, fetchImpl = fetch, logger = false, W
 
   app.get('/healthz', async () => {
     await pool.query('SELECT 1')
-    return { ok: true, gemini: gemini.configured(), textProvider, textReady: textApi.configured(), speech: speech.sttConfigured(), speechToText: speech.sttProvider(), textToSpeech: speech.ttsProvider(), speechResting: speech.resting(), textModel, liveModel: cfg.liveModel }
+    return { ok: true, mail: mail.state(), gemini: gemini.configured(), textProvider, textReady: textApi.configured(), speech: speech.sttConfigured(), speechToText: speech.sttProvider(), textToSpeech: speech.ttsProvider(), speechResting: speech.resting(), textModel, liveModel: cfg.liveModel }
   })
 
   app.get('/v1/plans', async () => ({
@@ -187,7 +187,9 @@ export async function buildApp({ cfg, pool, fetchImpl = fetch, logger = false, W
 
   // ---------------------------------------------------------------- forgot password
 
-  const mail = mailer(cfg, mailTransport)
+  const mail = mailer(cfg, mailTransport, app.log)
+  if (!mail.configured()) app.log.warn('SMTP_* not set: "Forgot password" cannot email codes (an administrator must read them out)')
+  mail.verify()
 
   /** A new 6-digit code for this person, valid 15 minutes; earlier unused codes stop working. */
   async function newResetCode(userId) {
@@ -204,10 +206,14 @@ export async function buildApp({ cfg, pool, fetchImpl = fetch, logger = false, W
     const u = (await pool.query('SELECT id FROM users WHERE email = $1 AND NOT disabled', [em])).rows[0]
     if (u && mail.configured()) {
       const code = await newResetCode(u.id)
-      try {
-        await mail.send(em, 'Your Thodar password reset code', `Your code is ${code}\n\nType it in the Thodar app within 15 minutes to choose a new password. If you did not ask for this, ignore this email.`)
-      } catch (err) { req.log?.warn?.({ err: String(err) }, 'reset email failed') }
       audit(null, u.id, 'password_reset_requested', {}, req.ip)
+      try {
+        await mail.send(em, `${code} is your Thodar reset code`, `Your Thodar password reset code is ${code}\n\nType it in the Thodar app within 15 minutes to choose a new password. If you did not ask for this, ignore this email.`)
+      } catch (err) {
+        // Before, this failure was hidden and the phone said "code sent". Now the person is told to try again.
+        req.log?.error?.({ err: String(err) }, 'reset email failed')
+        fail(503, 'mail_failed', 'The reset email could not be sent right now. Please try again in a few minutes.')
+      }
     }
     return { ok: true, emailed: mail.configured() }
   })
@@ -270,7 +276,7 @@ export async function buildApp({ cfg, pool, fetchImpl = fetch, logger = false, W
     }
     return {
       user: { id: u.id, email: u.email, name: u.name }, businesses,
-      ai: { configured: textApi.configured(), textProvider, live: gemini.configured(), speech: speech.sttConfigured(), speechToText: speech.sttProvider(), textToSpeech: speech.ttsProvider(), textModel, liveModel: cfg.liveModel, liveWsUrl: cfg.liveWsUrl },
+      ai: { configured: textApi.configured(), textProvider, live: gemini.configured() && !cfg.speechOwnOnly, speech: speech.sttConfigured(), speechToText: speech.sttProvider(), textToSpeech: speech.ttsProvider(), textModel, liveModel: cfg.liveModel, liveWsUrl: cfg.liveWsUrl },
     }
   })
 
@@ -575,6 +581,7 @@ export async function buildApp({ cfg, pool, fetchImpl = fetch, logger = false, W
   app.post('/v1/businesses/:id/ai/live-session', { config: { rateLimit: { max: 12, timeWindow: '10 minutes' } } }, async (req) => {
     const { user } = await member(req, req.params.id)
     if (!gemini.configured()) fail(503, 'ai_not_configured', 'The server has no Gemini key yet.')
+    if (cfg.speechOwnOnly) fail(503, 'ai_not_configured', 'Real-time Gemini voice is off: this server uses its own voice.')
     if (cfg.liveMode === 'relay') {
       const e = await entitlement(req.params.id)
       requireActive(e)

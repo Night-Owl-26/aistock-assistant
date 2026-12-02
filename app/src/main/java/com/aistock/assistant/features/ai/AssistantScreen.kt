@@ -6,6 +6,7 @@ import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -233,8 +234,16 @@ fun AssistantScreen(nav: AppNav, prefs: Prefs, conversationId: String?, startLis
         topBar = {
             Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Stocky's mark: a gradient badge next to the name, like a chat app's contact header.
+                    Box(
+                        Modifier.size(44.dp).background(
+                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)), CircleShape,
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(painterResource(R.drawable.ic_ai), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp)) }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.assistant_title), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.assistant_title), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(stringResource(R.string.tell_me_what_happened), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { nav.go("conversations") }) { Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.conversation_history)) }
@@ -258,7 +267,7 @@ fun AssistantScreen(nav: AppNav, prefs: Prefs, conversationId: String?, startLis
             }
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.background, shadowElevation = 8.dp, modifier = Modifier.imePadding()) {
+            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.imePadding()) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val status = if (liveState != null) when (liveState) {
                         com.aistock.assistant.voice.live.LiveState.CONNECTING -> stringResource(R.string.live_connecting)
@@ -286,7 +295,11 @@ fun AssistantScreen(nav: AppNav, prefs: Prefs, conversationId: String?, startLis
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = input, onValueChange = { input = it.take(500) }, placeholder = { Text(stringResource(R.string.type_here)) },
-                            maxLines = 3, shape = RoundedCornerShape(24.dp), modifier = Modifier.weight(1f),
+                            maxLines = 3, shape = RoundedCornerShape(28.dp), modifier = Modifier.weight(1f),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            ),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                             keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank() && !busy) { vm.send(input); input = "" } }),
                         )
@@ -299,9 +312,9 @@ fun AssistantScreen(nav: AppNav, prefs: Prefs, conversationId: String?, startLis
                         } else {
                             val listening = voice == VoiceState.LISTENING || liveState != null
                             Surface(
-                                color = if (listening) MaterialTheme.colorScheme.error else Color(0xFFFFC857),
-                                contentColor = if (listening) MaterialTheme.colorScheme.onError else Color(0xFF2C1A00),
-                                shape = CircleShape, shadowElevation = 6.dp,
+                                color = if (listening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                contentColor = if (listening) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+                                shape = CircleShape, shadowElevation = 4.dp,
                                 modifier = Modifier.size(68.dp).clickable(role = Role.Button, onClickLabel = stringResource(if (listening) R.string.stop_listening else R.string.speak)) { micPressed() },
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -321,7 +334,8 @@ fun AssistantScreen(nav: AppNav, prefs: Prefs, conversationId: String?, startLis
                 for (e in examples) {
                     val text = stringResource(e)
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(18.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { vm.send(text) },
                     ) { Text("“$text”", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) }
                 }
@@ -362,7 +376,8 @@ private fun Bubble(item: ChatItem, busy: Boolean, vm: AssistantViewModel) {
                 error -> MaterialTheme.colorScheme.onErrorContainer
                 else -> MaterialTheme.colorScheme.onSurface
             },
-            shape = shape, shadowElevation = if (item.fromUser) 0.dp else 1.dp, modifier = Modifier.widthIn(max = 340.dp),
+            shape = shape, modifier = Modifier.widthIn(max = 340.dp),
+            border = if (item.fromUser || error) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 if (item.kind == ReplyKind.DONE) { Tag(stringResource(R.string.done)); Spacer(Modifier.height(6.dp)) }
@@ -433,6 +448,7 @@ fun ConversationsScreen(nav: AppNav, vm: AssistantViewModel = hiltViewModel()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
                             ListRow(
+                                leading = { com.aistock.assistant.ui.components.IconBubble(painterResource(R.drawable.ic_ai)) },
                                 title = c.conversation.title.ifBlank { stringResource(R.string.conversation) },
                                 subtitle = fmtDateTime(c.conversation.updatedAt) + " · " + stringResource(R.string.n_messages, c.messageCount),
                                 onClick = { nav.go("ai?conv=${c.conversation.id}") },

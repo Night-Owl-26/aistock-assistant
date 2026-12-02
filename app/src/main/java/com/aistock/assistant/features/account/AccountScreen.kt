@@ -16,9 +16,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -60,8 +61,17 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class AccountViewModel @Inject constructor(val api: ServerApi, val settings: SettingsStore, val backups: BackupManager) : ViewModel() {
+class AccountViewModel @Inject constructor(
+    val api: ServerApi, val settings: SettingsStore, val backups: BackupManager,
+    private val sync: com.aistock.assistant.sync.SyncEngine,
+) : ViewModel() {
     val prefs = settings.flow
+
+    /** Sends this phone's last changes up first (up to 10 s), so they are on the server for the next sign-in. */
+    suspend fun signOut() {
+        try { kotlinx.coroutines.withTimeoutOrNull(10_000) { sync.syncNow() } } catch (e: Exception) { }
+        api.logout()
+    }
 }
 
 /**
@@ -119,16 +129,22 @@ fun SignInForm(vm: AccountViewModel, p: Prefs, startMode: String, defaultBusines
         return
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(mode == "register", { mode = "register" }, label = { Text(stringResource(R.string.create_account)) })
-        FilterChip(mode == "login", { mode = "login" }, label = { Text(stringResource(R.string.sign_in)) })
+    androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        val modes = listOf("login" to R.string.sign_in, "register" to R.string.create_account)
+        modes.forEachIndexed { i, (m, label) ->
+            SegmentedButton(
+                selected = mode == m, onClick = { mode = m; error = "" },
+                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, modes.size),
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
     }
     TextInput(stringResource(R.string.email), email, { email = it.trim() }, keyboard = KeyboardType.Email, capitalize = false)
     OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.password)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
     if (mode == "register") TextInput(stringResource(R.string.business_name), business, { business = it })
     if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-    Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && url.length > 10 && email.contains('@') && password.length >= 8 && (mode == "login" || business.isNotBlank()), onClick = {
+    Button(modifier = Modifier.fillMaxWidth().height(54.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), enabled = !busy && url.length > 10 && email.contains('@') && password.length >= 8 && (mode == "login" || business.isNotBlank()), onClick = {
         busy = true; error = ""
         scope.launch {
             try {
@@ -161,13 +177,28 @@ fun SignInGate(businessName: String, vm: AccountViewModel = hiltViewModel()) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         var serverOption by remember { mutableStateOf(false) }
-        Text(stringResource(R.string.gate_title), style = MaterialTheme.typography.headlineSmall,
+        Spacer(Modifier.height(12.dp))
+        // Brand mark: the app's own launcher art on a rounded tile.
+        androidx.compose.material3.Surface(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(72.dp),
+        ) {
+            androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_fg), contentDescription = null,
+                    tint = androidx.compose.ui.graphics.Color.Unspecified, modifier = Modifier.size(72.dp))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.gate_title), style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { serverOption = true }) })
-        Text(stringResource(R.string.gate_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SignInForm(vm, p, "register", businessName, serverOption)
+        Text(stringResource(R.string.gate_body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        AppCard(Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { SignInForm(vm, p, "register", businessName, serverOption) }
+        }
     }
 }
 
@@ -231,7 +262,7 @@ fun AccountScreen(nav: AppNav, vm: AccountViewModel = hiltViewModel()) {
             Text(stringResource(R.string.backup_to_server_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionTitle(stringResource(R.string.account))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scope.launch { vm.api.logout(); account = null } }) { Text(stringResource(R.string.sign_out)) }
+                OutlinedButton(onClick = { busy = true; scope.launch { vm.signOut(); account = null; busy = false } }) { Text(stringResource(R.string.sign_out)) }
                 TextButton(onClick = { showDelete = !showDelete }) { Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error) }
             }
             if (showDelete) {

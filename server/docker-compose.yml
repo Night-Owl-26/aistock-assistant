@@ -50,6 +50,17 @@ services:
     volumes:
       - tts_models:/models
 
+  # Thodar's own voice (recommended): Tamil + English hearing and speaking on this server's CPU, no API, no cost.
+  # Started with COMPOSE_PROFILES=voice (use-own-voice.sh sets that). Only the API reaches it (http://voice:9200).
+  voice:
+    build: ./voice
+    restart: unless-stopped
+    profiles: [voice]
+    environment:
+      VOICE_THREADS: ${VOICE_THREADS:-2}
+      VOICE_DEFAULT: ${VOICE_DEFAULT:-female}
+      VOICE_SPEED: ${VOICE_SPEED:-1.08}
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

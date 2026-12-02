@@ -16,8 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,20 +71,16 @@ fun InventoryScreen(nav: AppNav, initialTab: Int, vm: InventoryViewModel = hiltV
     Scaffold(
         floatingActionButton = {
             when (tab) {
-                0 -> ExtendedFloatingActionButton(onClick = { nav.go("product") }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(R.string.add_product)) })
-                1 -> ExtendedFloatingActionButton(onClick = { newCategory = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(R.string.add_category)) })
-                2 -> ExtendedFloatingActionButton(onClick = { nav.go("stockmove/in") }, icon = { Icon(painterResource(R.drawable.ic_stock_in), null) }, text = { Text(stringResource(R.string.stock_in)) })
+                0 -> com.aistock.assistant.ui.components.ModernFab(onClick = { nav.go("product") }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(R.string.add_product)) })
+                1 -> com.aistock.assistant.ui.components.ModernFab(onClick = { newCategory = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(stringResource(R.string.add_category)) })
+                2 -> com.aistock.assistant.ui.components.ModernFab(onClick = { nav.go("stockmove/in") }, icon = { Icon(painterResource(R.drawable.ic_stock_in), null) }, text = { Text(stringResource(R.string.stock_in)) })
                 else -> {}
             }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Text(stringResource(R.string.nav_inventory), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                titles.forEachIndexed { i, t ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(stringResource(t), maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                }
-            }
+            com.aistock.assistant.ui.components.PageHeader(stringResource(R.string.nav_inventory))
+            com.aistock.assistant.ui.components.PillTabs(titles.map { stringResource(it) }, tab, { tab = it })
             when (tab) {
                 0 -> ProductsTab(nav, vm)
                 1 -> CategoriesTab(vm) { editCategory = it }
@@ -117,6 +111,8 @@ private fun ProductsTab(nav: AppNav, vm: InventoryViewModel) {
                     val p = row.product
                     val low = p.currentStock <= p.minimumStock
                     ListRow(
+                        leading = { com.aistock.assistant.ui.components.Avatar(p.name) },
+                        trailingColor = if (low) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
                         title = p.name,
                         subtitle = listOfNotNull(p.productCode.ifBlank { null }, row.categoryName).joinToString(" · "),
                         trailing = qtyText(p.currentStock, p.unit), trailingSub = money(p.sellingPrice),
@@ -137,7 +133,7 @@ private fun CategoriesTab(vm: InventoryViewModel, onEdit: (CategoryWithCount) ->
     } else {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(categories, key = { it.category.id }) { c ->
-                ListRow(title = c.category.name, subtitle = c.category.description, trailing = stringResource(R.string.n_products, c.productCount), onClick = { onEdit(c) })
+                ListRow(leading = { com.aistock.assistant.ui.components.IconBubble(painterResource(R.drawable.ic_inventory)) }, title = c.category.name, subtitle = c.category.description, trailing = stringResource(R.string.n_products, c.productCount), onClick = { onEdit(c) })
             }
         }
     }
@@ -189,8 +185,8 @@ private fun StockTab(nav: AppNav, vm: InventoryViewModel) {
     val shown = if (lowOnly) products.filter { it.product.currentStock <= it.product.minimumStock } else products
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !lowOnly, onClick = { lowOnly = false }, label = { Text(stringResource(R.string.all)) })
-            FilterChip(selected = lowOnly, onClick = { lowOnly = true }, label = { Text(stringResource(R.string.low_stock)) })
+            com.aistock.assistant.ui.components.ModernChip(selected = !lowOnly, onClick = { lowOnly = false }, label = { Text(stringResource(R.string.all)) })
+            com.aistock.assistant.ui.components.ModernChip(selected = lowOnly, onClick = { lowOnly = true }, label = { Text(stringResource(R.string.low_stock)) })
         }
         if (shown.isEmpty()) {
             EmptyState(if (lowOnly) stringResource(R.string.no_low_stock) else stringResource(R.string.no_products), "", painterResource(R.drawable.ic_inventory))
@@ -237,6 +233,10 @@ private fun HistoryTab(vm: InventoryViewModel) {
                 items(movements, key = { it.txn.id }) { m ->
                     val delta = m.txn.afterQuantity - m.txn.beforeQuantity
                     ListRow(
+                        leading = { com.aistock.assistant.ui.components.IconBubble(painterResource(if (delta > 0) R.drawable.ic_stock_in else R.drawable.ic_stock_out),
+                            tint = if (delta > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            container = (if (delta > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error).copy(alpha = 0.12f)) },
+                        trailingColor = if (delta > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         title = m.productName,
                         subtitle = stringResource(txnTypeRes(m.txn.type)) + " · " + fmtDateTime(m.txn.createdAt),
                         trailing = (if (delta > 0) "+" else "−") + qtyText(Math.abs(delta), m.txn.unit),
